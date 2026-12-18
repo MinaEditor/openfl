@@ -88,6 +88,8 @@ class RRSync
 	static inline var SHADER_BLEND = 13;
 
 	static var states = new ObjectMap<DisplayObject, NodeState>();
+
+	static var IDENTITY = new Matrix();
 	static var bitmapSources = new ObjectMap<BitmapData, NodeState>();
 	static var nextId = 1;
 	static var stamp = 0;
@@ -269,13 +271,18 @@ class RRSync
 		return node;
 	}
 
-	/** Brings the node of `object` and of everything below it up to date; `stageRoot` for the stage of a frame (its matrix is its render transform). **/
-	static function sync(object:DisplayObject, stageRoot:Bool):NodeState
+	/**
+		Brings the node of `object` and of everything below it up to date; `stageRoot` for the stage
+		of a frame (its matrix is its render transform). `cut` is the 9-slice cut of the object's
+		parent (RRNine): a Shape under it is placed by it, its matrix taken into its points.
+	**/
+	static function sync(object:DisplayObject, stageRoot:Bool, ?cut:RRNine):NodeState
 	{
 		var node = states.get(object);
 		if (node == null)
 		{
 			node = made();
+			node.owner = object;
 			states.set(object, node);
 		}
 		node.stamp = stamp;
@@ -294,10 +301,19 @@ class RRSync
 			default: "other (not drawn)";
 		});
 		if (Std.isOfType(object, Video)) cannotDraw("Video");
-		if (object.__scale9Grid != null && object.__graphics != null) cannotDraw("scale9Grid");
 		if (object.__shader != null) cannotDraw("shader");
 
+		var inner:Matrix = null;
+		if (cut != null && kind != SHAPE) cut = null;
 		var m = stageRoot ? object.__renderTransform : object.__transform;
+		if (cut != null)
+		{
+			// (its matrix goes into its points: the cut places them in its parent's coordinates)
+			inner = m;
+			m = IDENTITY;
+		}
+		var own = kind == GROUP || kind == SHAPE ? RRNine.of(object, o -> plainShape(o, o.__graphics)) : null;
+		if (own != null) counts.count("scale9Grid");
 		if (node.fresh || m.a != node.a || m.b != node.b || m.c != node.c || m.d != node.d || m.tx != node.tx || m.ty != node.ty)
 		{
 			node.a = m.a;
@@ -362,7 +378,7 @@ class RRSync
 		switch (kind)
 		{
 			case GROUP, SHAPE:
-				graphics(node, object.__graphics);
+				graphics(node, object.__graphics, own != null ? own : cut, own != null ? null : inner);
 			case BITMAP:
 				var b:Bitmap = cast object;
 				bitmap(node, RRBitmaps.idOf(b.bitmapData), b.smoothing, b.pixelSnapping != null ? (cast b.pixelSnapping : Int) : 1);
@@ -404,7 +420,7 @@ class RRSync
 
 		if (shown != null)
 		{
-			var ids = [for (child in shown) sync(child, false).id];
+			var ids = [for (child in shown) sync(child, false, own).id];
 			if (node.children == null || !sameInts(ids, node.children))
 			{
 				out.writeByte(SET_CHILDREN);
@@ -432,14 +448,32 @@ class RRSync
 	}
 
 	/** The node's content from a Graphics: sent when OpenFL marked it changed (or it is another one); its bitmap fills kept alive. **/
-	static function graphics(node:NodeState, graphics:Graphics):Void
+	static function graphics(node:NodeState, graphics:Graphics, cut:RRNine, inner:Matrix):Void
 	{
-		graphicsContent(node, graphics);
+		graphicsContent(node, graphics, cut, inner);
 		if (node.cannot != null) for (kind in node.cannot)
 			cannotDraw(kind);
 	}
 
-	static function graphicsContent(node:NodeState, graphics:Graphics):Void
+	/**
+		The shape of a Graphics as RRWalk makes it, before a 9-slice cut: kept on the node of its
+		owner while the Graphics does not change (so that a cut whose scale changes does not walk
+		the commands again).
+	**/
+	static function plainShape(owner:DisplayObject, graphics:Graphics):RRShape
+	{
+		var node = states.get(owner);
+		if (node != null && node.plain != null && node.plainGraphics == graphics && !graphics.__rrDirty) return node.plain;
+		var shape = RRWalk.shape(graphics);
+		if (node != null)
+		{
+			node.plain = shape;
+			node.plainGraphics = graphics;
+		}
+		return shape;
+	}
+
+	static function graphicsContent(node:NodeState, graphics:Graphics, cut:RRNine, inner:Matrix):Void
 	{
 		if (graphics == null)
 		{
@@ -454,9 +488,13 @@ class RRSync
 			node.fillBitmaps = null;
 			return;
 		}
-		if (graphics != node.graphics || graphics.__rrDirty)
+		var cutKey:Array<Float> = cut == null ? null : cut.key.concat(inner == null ? [] : [inner.a, inner.b, inner.c, inner.d, inner.tx, inner.ty]);
+		var sameCut = cutKey == null ? node.cutKey == null : node.cutKey != null && same(cutKey, node.cutKey);
+		if (graphics != node.graphics || graphics.__rrDirty || !sameCut)
 		{
-			var shape = RRWalk.shape(graphics);
+			var shape = cut == null ? RRWalk.shape(graphics) : plainShape(node.owner, graphics);
+			if (cut != null) shape = cut.place(shape, inner);
+			node.cutKey = cutKey;
 			for (s in shape.skipped)
 				counts.count(s + " (not drawn)");
 			var undrawnKinds = [for (s in shape.skipped) if (undrawn(s)) s];
@@ -720,6 +758,17 @@ private class NodeState
 
 	public var tileBitmaps:Array<BitmapData>;
 	public var tileIds:Array<Int>;
+
+	/** The object the node is of (for its plain shape under a 9-slice cut). **/
+	public var owner:DisplayObject;
+
+	/** Its graphics' shape before a 9-slice cut, and which Graphics it is of (RRSync.plainShape). **/
+	public var plain:RRShape;
+
+	public var plainGraphics:Graphics;
+
+	/** The cut its shape was placed by when sent (RRNine's key and the inner matrix), null for none. **/
+	public var cutKey:Array<Float>;
 	public var bitmap:Int = -1;
 	public var smoothing:Bool = false;
 	public var snapping:Int = 1;
