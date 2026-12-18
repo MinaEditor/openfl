@@ -66,6 +66,10 @@ import js.html.CanvasRenderingContext2D;
 	@:noCompletion private var __bounds:Rectangle;
 	@:noCompletion private var __commands:DrawCommandBuffer;
 	@:noCompletion private var __dirty(default, set):Bool = true;
+	#if (openfl_rr && (hl || cpp))
+	/** Set with `__dirty`, cleared only by the Rust renderer's walk (RRSync). **/
+	@:noCompletion private var __rrDirty:Bool = true;
+	#end
 	@:noCompletion private var __hardwareDirty:Bool;
 	@:noCompletion private var __height:Int;
 	@:noCompletion private var __managed:Bool;
@@ -2112,6 +2116,9 @@ import js.html.CanvasRenderingContext2D;
 		{
 			__softwareDirty = true;
 			__hardwareDirty = true;
+			#if (openfl_rr && (hl || cpp))
+			__rrDirty = true;
+			#end
 		}
 
 		return __dirty = value;

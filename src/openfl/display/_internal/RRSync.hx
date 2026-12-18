@@ -1,0 +1,608 @@
+package openfl.display._internal;
+
+#if (openfl_rr && (hl || cpp))
+import haxe.ds.ObjectMap;
+import haxe.io.Bytes;
+import haxe.io.BytesOutput;
+import openfl.display.Bitmap;
+import openfl.display.BitmapData;
+import openfl.display.DisplayObject;
+import openfl.display.Graphics;
+import openfl.display.IBitmapDrawable;
+import openfl.display.RRRenderer;
+import openfl.display.Shape;
+import openfl.display.Stage;
+import openfl.geom.ColorTransform;
+import openfl.geom.Matrix;
+import openfl.display._internal.RRScene;
+
+/**
+	Keeps the Rust renderer's tree in step with OpenFL's display list, sending only what changed
+	(rust/docs/bridge.md, version 4).
+
+	Every DisplayObject the walk meets has one node of the tree for the life of the program (until
+	no frame and no draw met it for `KEPT_STAMPS` walks), the same for the stage's frames and for
+	`BitmapData.draw`. A walk compares each object with what it sent last and writes commands only
+	for what differs:
+	- matrix, colour transform, alpha, blend mode, visibility, cache as bitmap, scroll rectangle,
+	  filters (their bytes) and children: compared with the values sent;
+	- a Graphics: sent again only when OpenFL marked it changed (`Graphics.__rrDirty`, set with
+	  `__dirty` and cleared by this walk alone, so that an OpenGL window and BitmapData.draw by RR
+	  do not take each other's changes) or it is another Graphics;
+	- a Bitmap: its BitmapData's id (RRBitmaps hands new pixels over when the image changed),
+	  smoothing and snapping.
+	A mask is the mask object's own node, placed by `SET_MASK_PLACED` in the coordinates of the
+	masked object's parent. A draw names the source's node with `SET_SOURCE` (the draw's matrix,
+	colour transform and blend mode in place of the source's own, its mask left out); a
+	BitmapData source has a node of its own.
+
+	Bitmap pixels cross the bridge once and again only when they change (RRBitmaps).
+**/
+@:access(openfl.display.DisplayObject)
+@:access(openfl.display.Graphics)
+@:access(openfl.display.Stage)
+@:access(openfl.geom.ColorTransform)
+@:access(openfl.geom.Transform)
+class RRSync
+{
+	/** Walks (frames and draws) a node is kept without being met. **/
+	static inline var KEPT_STAMPS = 120;
+
+	/** Walks between two looks for nodes to forget. **/
+	static inline var SWEEP_EVERY = 30;
+
+	static inline var NODE_NEW = 1;
+	static inline var NODE_FREE = 2;
+	static inline var SET_ROOT = 3;
+	static inline var SET_CHILDREN = 4;
+	static inline var SET_MATRIX = 5;
+	static inline var SET_COLOR_TRANSFORM = 6;
+	static inline var SET_ALPHA = 7;
+	static inline var SET_BLEND_MODE = 8;
+	static inline var SET_VISIBLE = 9;
+	static inline var SET_SHAPE = 10;
+	static inline var CLEAR_CONTENT = 11;
+	static inline var SET_BACKGROUND = 12;
+	static inline var SET_QUALITY = 14;
+	static inline var BITMAP_FREE = 16;
+	static inline var SET_BITMAP = 17;
+	static inline var SET_FILTERS = 18;
+	static inline var SET_MASK = 19;
+	static inline var SET_SCROLL_RECT = 20;
+	static inline var SET_CACHE_AS_BITMAP = 21;
+	static inline var SET_TARGET = 22;
+	static inline var SET_SOURCE = 23;
+	static inline var SET_MASK_PLACED = 24;
+
+	static var states = new ObjectMap<DisplayObject, NodeState>();
+	static var bitmapSources = new ObjectMap<BitmapData, NodeState>();
+	static var nextId = 1;
+	static var stamp = 0;
+	static var out:BytesOutput;
+
+	/** What the last walk met, by kind, for the run log (RRScene's counts). **/
+	public static var counts(default, null):RRScene = new RRScene(0, 0, 0, false);
+
+	/** Commands sent so far, for the run log. **/
+	public static var nodesMade(default, null) = 0;
+
+	public static var contentsSent(default, null) = 0;
+
+	/** A frame of the stage: what changed since the last walk, the stage as the root, the background filled with the stage colour. **/
+	public static function frame(stage:Stage):Bytes
+	{
+		begin(stage.color & 0xFFFFFF, stage.__transparent);
+		for (id in RRBitmaps.freed)
+		{
+			out.writeByte(BITMAP_FREE);
+			out.writeInt32(id);
+		}
+		RRBitmaps.freed.resize(0);
+		var root = sync(stage, true);
+		out.writeByte(SET_ROOT);
+		out.writeInt32(root.id);
+		quality(stage);
+		out.writeByte(SET_BACKGROUND);
+		out.writeByte(1);
+		out.writeInt32(stage.__transparent ? 0 : (0xFF000000 | (stage.color & 0xFFFFFF)));
+		out.writeByte(SET_TARGET);
+		out.writeByte(0);
+		out.writeByte(0);
+		out.writeByte(0);
+		return end();
+	}
+
+	/**
+		A `BitmapData.draw`: what changed since the last walk, the source's node named as the draw's
+		source with the call's matrix, colour transform and blend mode, the bitmap's pixels kept under
+		it, `opaque` when the bitmap has no alpha, cut to `clip` (x, y, width, height) when not null.
+		Null when the source cannot be drawn (a BitmapData without pixels).
+	**/
+	public static function draw(source:IBitmapDrawable, m:Matrix, colorTransform:ColorTransform, blendMode:Int, smoothing:Bool, opaque:Bool,
+			clip:Array<Float>):Bytes
+	{
+		begin(0, true);
+		var node:NodeState;
+		if (Std.isOfType(source, BitmapData))
+		{
+			var bitmapData:BitmapData = cast source;
+			var id = RRBitmaps.idOf(bitmapData);
+			if (id < 0)
+			{
+				out = null;
+				return null;
+			}
+			node = bitmapSources.get(bitmapData);
+			if (node == null)
+			{
+				node = made();
+				bitmapSources.set(bitmapData, node);
+			}
+			node.stamp = stamp;
+			bitmap(node, id, smoothing, 2);
+		}
+		else node = sync(cast source, false);
+		out.writeByte(SET_SOURCE);
+		out.writeInt32(node.id);
+		writeMatrix(m);
+		var c = colorTransform;
+		var values:Array<Float> = c == null ? [1.0, 1, 1, 1, 0, 0, 0, 0] : [
+			c.redMultiplier, c.greenMultiplier, c.blueMultiplier, c.alphaMultiplier,
+			c.redOffset, c.greenOffset, c.blueOffset, c.alphaOffset
+		];
+		for (v in values)
+			out.writeDouble(v);
+		out.writeByte(blendMode);
+		quality(openfl.Lib.current.stage);
+		out.writeByte(SET_BACKGROUND);
+		out.writeByte(0);
+		out.writeInt32(0);
+		out.writeByte(SET_TARGET);
+		out.writeByte(1);
+		out.writeByte(opaque ? 1 : 0);
+		if (clip == null) out.writeByte(0);
+		else
+		{
+			out.writeByte(1);
+			for (v in clip)
+				out.writeDouble(v);
+		}
+		return end();
+	}
+
+	/** A summary of what the last walk met, for the run log. **/
+	public static function summary():String
+	{
+		return counts.summary();
+	}
+
+	static function begin(color:Int, transparent:Bool):Void
+	{
+		stamp++;
+		out = new BytesOutput();
+		out.bigEndian = false;
+		counts = new RRScene(0, 0, color, transparent);
+	}
+
+	static function end():Bytes
+	{
+		if (stamp % SWEEP_EVERY == 0) sweep();
+		var bytes = out.getBytes();
+		out = null;
+		return bytes;
+	}
+
+	static function quality(stage:Stage):Void
+	{
+		out.writeByte(SET_QUALITY);
+		out.writeByte(stage == null ? 4 : switch (stage.quality)
+		{
+			case LOW: 1;
+			case MEDIUM: 2;
+			default: 4;
+		});
+	}
+
+	/** Forgets the nodes no walk met for KEPT_STAMPS walks (their objects left the display list or were never drawn again). **/
+	static function sweep():Void
+	{
+		var gone = [];
+		for (object in states.keys())
+			if (stamp - states.get(object).stamp > KEPT_STAMPS) gone.push(object);
+		for (object in gone)
+		{
+			out.writeByte(NODE_FREE);
+			out.writeInt32(states.get(object).id);
+			states.remove(object);
+		}
+		var goneBitmaps = [];
+		for (bitmapData in bitmapSources.keys())
+			if (stamp - bitmapSources.get(bitmapData).stamp > KEPT_STAMPS) goneBitmaps.push(bitmapData);
+		for (bitmapData in goneBitmaps)
+		{
+			out.writeByte(NODE_FREE);
+			out.writeInt32(bitmapSources.get(bitmapData).id);
+			bitmapSources.remove(bitmapData);
+		}
+	}
+
+	static function made():NodeState
+	{
+		var node = new NodeState(nextId++);
+		out.writeByte(NODE_NEW);
+		out.writeInt32(node.id);
+		nodesMade++;
+		return node;
+	}
+
+	/** Brings the node of `object` and of everything below it up to date; `stageRoot` for the stage of a frame (its matrix is its render transform). **/
+	static function sync(object:DisplayObject, stageRoot:Bool):NodeState
+	{
+		var node = states.get(object);
+		if (node == null)
+		{
+			node = made();
+			states.set(object, node);
+		}
+		node.stamp = stamp;
+		var id = node.id;
+		var shown = object.__children;
+		var kind:RRKind = if (shown != null) GROUP else if (Std.isOfType(object, Shape)) SHAPE else if (Std.isOfType(object,
+			Bitmap)) BITMAP else OTHER;
+		counts.count(switch (kind)
+		{
+			case GROUP: "group";
+			case SHAPE: "shape";
+			case BITMAP: "bitmap";
+			default: "other (not drawn)";
+		});
+
+		var m = stageRoot ? object.__renderTransform : object.__transform;
+		if (node.fresh || m.a != node.a || m.b != node.b || m.c != node.c || m.d != node.d || m.tx != node.tx || m.ty != node.ty)
+		{
+			node.a = m.a;
+			node.b = m.b;
+			node.c = m.c;
+			node.d = m.d;
+			node.tx = m.tx;
+			node.ty = m.ty;
+			out.writeByte(SET_MATRIX);
+			out.writeInt32(id);
+			writeMatrix(m);
+		}
+		var ct = object.__objectTransform != null ? object.__objectTransform.__colorTransform : null;
+		if (ct != null && ct.__isDefault(false)) ct = null;
+		if (ct == null)
+		{
+			if (node.color != null)
+			{
+				node.color = null;
+				writeColor(id, [1.0, 1, 1, 1, 0, 0, 0, 0]);
+			}
+		}
+		else
+		{
+			// the alpha multiplier goes over as the node's alpha (OpenFL keeps it in both)
+			var values = [
+				ct.redMultiplier, ct.greenMultiplier, ct.blueMultiplier, 1,
+				ct.redOffset, ct.greenOffset, ct.blueOffset, ct.alphaOffset
+			];
+			if (node.color == null || !same(values, node.color))
+			{
+				node.color = values;
+				writeColor(id, values);
+			}
+		}
+		if (node.fresh ? object.__alpha != 1 : object.__alpha != node.alpha)
+		{
+			out.writeByte(SET_ALPHA);
+			out.writeInt32(id);
+			out.writeDouble(object.__alpha);
+		}
+		node.alpha = object.__alpha;
+		var blend = object.__blendMode != null ? (cast object.__blendMode : Int) : 10;
+		if (node.fresh ? blend != 10 : blend != node.blend)
+		{
+			out.writeByte(SET_BLEND_MODE);
+			out.writeInt32(id);
+			out.writeByte(blend);
+		}
+		node.blend = blend;
+		// a mask is not drawn itself
+		var visible = object.__visible && !object.__isMask;
+		if (node.fresh ? !visible : visible != node.visible)
+		{
+			out.writeByte(SET_VISIBLE);
+			out.writeInt32(id);
+			out.writeByte(visible ? 1 : 0);
+		}
+		node.visible = visible;
+
+		switch (kind)
+		{
+			case GROUP, SHAPE:
+				graphics(node, object.__graphics);
+			case BITMAP:
+				var b:Bitmap = cast object;
+				bitmap(node, RRBitmaps.idOf(b.bitmapData), b.smoothing, b.pixelSnapping != null ? (cast b.pixelSnapping : Int) : 1);
+			default:
+		}
+
+		filters(node, object.__filters);
+		var cached = object.__cacheAsBitmap;
+		if (node.fresh ? cached : cached != node.cache)
+		{
+			out.writeByte(SET_CACHE_AS_BITMAP);
+			out.writeInt32(id);
+			out.writeByte(cached ? 1 : 0);
+		}
+		node.cache = cached;
+		var r = object.__scrollRect;
+		var scroll = r == null ? null : [r.x, r.y, r.width, r.height];
+		if (r != null) counts.count("scrollRect");
+		if ((scroll == null) != (node.scroll == null) || (scroll != null && !same(scroll, node.scroll)))
+		{
+			out.writeByte(SET_SCROLL_RECT);
+			out.writeInt32(id);
+			if (scroll == null) out.writeByte(0);
+			else
+			{
+				out.writeByte(1);
+				for (v in scroll)
+					out.writeDouble(v);
+			}
+		}
+		node.scroll = scroll;
+		if (cached) counts.count("cacheAsBitmap");
+
+		mask(node, object);
+
+		if (shown != null)
+		{
+			var ids = [for (child in shown) sync(child, false).id];
+			if (node.children == null || !sameInts(ids, node.children))
+			{
+				out.writeByte(SET_CHILDREN);
+				out.writeInt32(id);
+				out.writeInt32(ids.length);
+				for (c in ids)
+					out.writeInt32(c);
+				node.children = ids;
+			}
+		}
+		node.fresh = false;
+		return node;
+	}
+
+	/** The node's content from a Graphics: sent when OpenFL marked it changed (or it is another one); its bitmap fills kept alive. **/
+	static function graphics(node:NodeState, graphics:Graphics):Void
+	{
+		if (graphics == null)
+		{
+			if (node.content)
+			{
+				out.writeByte(CLEAR_CONTENT);
+				out.writeInt32(node.id);
+				node.content = false;
+			}
+			node.graphics = null;
+			node.fillBitmaps = null;
+			return;
+		}
+		if (graphics != node.graphics || graphics.__rrDirty)
+		{
+			var shape = RRWalk.shape(graphics);
+			for (s in shape.skipped)
+				counts.count(s + " (not drawn)");
+			graphics.__rrDirty = false;
+			// (no other renderer reads the flag when RR draws the window, as after the Cairo renderer)
+			if (RRRenderer.drawsWindow) graphics.__dirty = false;
+			node.graphics = graphics;
+			node.fillBitmaps = shape.bitmaps.length > 0 ? shape.bitmaps : null;
+			contentsSent++;
+			if (shape.items.length > 0)
+			{
+				out.writeByte(SET_SHAPE);
+				out.writeInt32(node.id);
+				RREncode.writeShape(out, shape);
+				node.content = true;
+			}
+			else if (node.content)
+			{
+				out.writeByte(CLEAR_CONTENT);
+				out.writeInt32(node.id);
+				node.content = false;
+			}
+		}
+		else if (node.fillBitmaps != null)
+		{
+			// the fills name their bitmaps by id: keep them (and hand over new pixels when they changed)
+			for (b in node.fillBitmaps)
+				RRBitmaps.idOf(b);
+		}
+	}
+
+	/** The node's content as a bitmap of the store; sent when it differs from what was sent. **/
+	static function bitmap(node:NodeState, id:Int, smoothing:Bool, snapping:Int):Void
+	{
+		if (id < 0)
+		{
+			if (node.content)
+			{
+				out.writeByte(CLEAR_CONTENT);
+				out.writeInt32(node.id);
+				node.content = false;
+			}
+			node.bitmap = -1;
+			return;
+		}
+		if (!node.content || id != node.bitmap || smoothing != node.smoothing || snapping != node.snapping)
+		{
+			out.writeByte(SET_BITMAP);
+			out.writeInt32(node.id);
+			out.writeInt32(id);
+			out.writeByte(smoothing ? 1 : 0);
+			out.writeByte(snapping);
+			node.content = true;
+			node.bitmap = id;
+			node.smoothing = smoothing;
+			node.snapping = snapping;
+		}
+	}
+
+	/** The filters as the bridge's bytes, sent when they differ from what was sent. **/
+	static function filters(node:NodeState, list:Array<openfl.filters.BitmapFilter>):Void
+	{
+		var bytes:Bytes = null;
+		if (list != null && list.length > 0)
+		{
+			counts.count("filters");
+			var written = new BytesOutput();
+			written.bigEndian = false;
+			var count = 0;
+			for (f in list)
+				if (RRFilters.write(written, f)) count++;
+			if (count > 0)
+			{
+				var all = new BytesOutput();
+				all.writeByte(count);
+				all.write(written.getBytes());
+				bytes = all.getBytes();
+			}
+		}
+		if (bytes == null && node.filters == null) return;
+		if (bytes != null && node.filters != null && bytes.compare(node.filters) == 0) return;
+		out.writeByte(SET_FILTERS);
+		out.writeInt32(node.id);
+		if (bytes == null) out.writeByte(0);
+		else
+			out.write(bytes);
+		node.filters = bytes;
+	}
+
+	/** The mask: the mask object's node, placed in the coordinates of the masked object's parent. **/
+	static function mask(node:NodeState, object:DisplayObject):Void
+	{
+		var maskObject = object.__mask;
+		if (maskObject == null)
+		{
+			if (node.mask >= 0)
+			{
+				out.writeByte(SET_MASK);
+				out.writeInt32(node.id);
+				out.writeInt32(-1);
+				node.mask = -1;
+				node.maskMatrix = null;
+			}
+			return;
+		}
+		counts.count("mask");
+		var maskNode = sync(maskObject, false);
+		var placed = maskObject.__renderTransform.clone();
+		var parent = object.parent;
+		if (parent != null)
+		{
+			var back = parent.__renderTransform.clone();
+			back.invert();
+			placed.concat(back);
+		}
+		var values = [placed.a, placed.b, placed.c, placed.d, placed.tx, placed.ty];
+		if (maskNode.id != node.mask || node.maskMatrix == null || !same(values, node.maskMatrix))
+		{
+			out.writeByte(SET_MASK_PLACED);
+			out.writeInt32(node.id);
+			out.writeInt32(maskNode.id);
+			for (v in values)
+				out.writeDouble(v);
+			node.mask = maskNode.id;
+			node.maskMatrix = values;
+		}
+	}
+
+	static function writeMatrix(m:Matrix):Void
+	{
+		if (m == null)
+		{
+			for (v in [1.0, 0, 0, 1, 0, 0])
+				out.writeDouble(v);
+			return;
+		}
+		out.writeDouble(m.a);
+		out.writeDouble(m.b);
+		out.writeDouble(m.c);
+		out.writeDouble(m.d);
+		out.writeDouble(m.tx);
+		out.writeDouble(m.ty);
+	}
+
+	static function writeColor(id:Int, values:Array<Float>):Void
+	{
+		out.writeByte(SET_COLOR_TRANSFORM);
+		out.writeInt32(id);
+		for (v in values)
+			out.writeDouble(v);
+	}
+
+	static function same(a:Array<Float>, b:Array<Float>):Bool
+	{
+		if (a.length != b.length) return false;
+		for (i in 0...a.length)
+			if (a[i] != b[i]) return false;
+		return true;
+	}
+
+	static function sameInts(a:Array<Int>, b:Array<Int>):Bool
+	{
+		if (a.length != b.length) return false;
+		for (i in 0...a.length)
+			if (a[i] != b[i]) return false;
+		return true;
+	}
+}
+
+/** What was sent for one node. **/
+private class NodeState
+{
+	public var id:Int;
+
+	/** The walk that met it last. **/
+	public var stamp:Int = 0;
+
+	/** True until its first values went over. **/
+	public var fresh:Bool = true;
+
+	public var a:Float = 1;
+	public var b:Float = 0;
+	public var c:Float = 0;
+	public var d:Float = 1;
+	public var tx:Float = 0;
+	public var ty:Float = 0;
+
+	/** The colour transform sent (8 values, its alpha multiplier 1), null for none. **/
+	public var color:Array<Float>;
+
+	public var alpha:Float = 1;
+	public var blend:Int = 10;
+	public var visible:Bool = true;
+
+	/** Whether the node has content now. **/
+	public var content:Bool = false;
+
+	public var graphics:Graphics;
+	public var fillBitmaps:Array<BitmapData>;
+	public var bitmap:Int = -1;
+	public var smoothing:Bool = false;
+	public var snapping:Int = 1;
+	public var filters:Bytes;
+	public var cache:Bool = false;
+	public var scroll:Array<Float>;
+	public var mask:Int = -1;
+	public var maskMatrix:Array<Float>;
+	public var children:Array<Int>;
+
+	public function new(id:Int)
+	{
+		this.id = id;
+	}
+}
+#end

@@ -1400,7 +1400,14 @@ class Stage extends DisplayObjectContainer #if lime implements IModule #end
 				#end
 
 			case CAIRO:
+				#if (openfl_rr && (hl || cpp))
+				// the Rust renderer draws into the window's pixels Lime locked for its software surface;
+				// without its library (hxcpp: rr.ndll beside the program) Cairo draws, as without the define
+				if (openfl.display._internal.RRBridge.ready()) __renderer = new RRRenderer();
 				#if lime_cairo
+				else __renderer = new CairoRenderer(window.context.cairo);
+				#end
+				#elseif lime_cairo
 				__renderer = new CairoRenderer(window.context.cairo);
 				#end
 
