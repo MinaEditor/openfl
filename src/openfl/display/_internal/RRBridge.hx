@@ -36,6 +36,11 @@ class RRBridge
 	static var failed = false;
 	static var toldNotReady = false;
 
+	#if openfl_rr_log
+	/** The kinds the run log named already (each once). **/
+	static var loggedKinds = new Map<String, Bool>();
+	#end
+
 	/** The tree's handle; 0 before it is made. **/
 	static var tree:Int = 0;
 
@@ -106,6 +111,15 @@ class RRBridge
 		var bytes = RRSync.frame(stage);
 		RRBitmaps.endFrame();
 		#if openfl_rr_log
+		// (a software window has no other renderer to hand these to: they are left out)
+		for (kind in RRSync.cannot)
+			if (!loggedKinds.exists(kind))
+			{
+				loggedKinds.set(kind, true);
+				Sys.println('rr: $kind is not drawn by the Rust renderer: the software window leaves it out');
+			}
+		#end
+		#if openfl_rr_log
 		var summary = RRSync.summary();
 		if (summary != lastSummary)
 		{
@@ -139,7 +153,22 @@ class RRBridge
 		var bytes = RRSync.draw(source, matrix, colorTransform, mode, smoothing, !target.transparent, clip);
 		if (object != null && !wasVisible) object.visible = false;
 		if (bytes == null) return false;
+		// (the tree takes what changed either way, so that it stays in step with the display list)
 		if (!apply(bytes)) return false;
+		// what the renderer cannot draw goes back to OpenFL whole, before anything is drawn:
+		// OpenFL draws the call as it does without the renderer, never half and half
+		if (RRSync.cannot.length > 0)
+		{
+			#if openfl_rr_log
+			var kinds = RRSync.cannot.join(", ");
+			if (!loggedKinds.exists("draw " + kinds))
+			{
+				loggedKinds.set("draw " + kinds, true);
+				Sys.println('rr: BitmapData.draw of a source with $kinds is drawn by OpenFL');
+			}
+			#end
+			return false;
+		}
 		var format = RRBitmaps.formatOf(image);
 		var data = image.buffer.data;
 		var stride = image.buffer.stride;

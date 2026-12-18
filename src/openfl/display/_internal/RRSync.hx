@@ -13,6 +13,9 @@ import openfl.display.RRRenderer;
 import openfl.display.Shape;
 import openfl.display.SimpleButton;
 import openfl.display.Stage;
+import openfl.display.Tilemap;
+import openfl.filters.ShaderFilter;
+import openfl.media.Video;
 import openfl.geom.ColorTransform;
 import openfl.geom.Matrix;
 import openfl.text.TextField;
@@ -81,6 +84,9 @@ class RRSync
 	static inline var SET_SOURCE = 23;
 	static inline var SET_MASK_PLACED = 24;
 
+	/** BlendMode.SHADER's value: a program for the graphics card, which the renderer does not run. **/
+	static inline var SHADER_BLEND = 13;
+
 	static var states = new ObjectMap<DisplayObject, NodeState>();
 	static var bitmapSources = new ObjectMap<BitmapData, NodeState>();
 	static var nextId = 1;
@@ -89,6 +95,13 @@ class RRSync
 
 	/** What the last walk met, by kind, for the run log (RRScene's counts). **/
 	public static var counts(default, null):RRScene = new RRScene(0, 0, 0, false);
+
+	/**
+		What the last walk met that the renderer cannot draw (a Video, a shader, triangles, ...),
+		each kind once in the order met; empty when it can draw everything it met. A
+		`BitmapData.draw` whose source holds any of it is handed back to OpenFL whole (RRBridge).
+	**/
+	public static var cannot(default, null):Array<String> = [];
 
 	/** Commands sent so far, for the run log. **/
 	public static var nodesMade(default, null) = 0;
@@ -189,6 +202,20 @@ class RRSync
 		out = new BytesOutput();
 		out.bigEndian = false;
 		counts = new RRScene(0, 0, color, transparent);
+		cannot = [];
+	}
+
+	/** Notes a kind the renderer cannot draw (once per walk), for `cannot` and the run log. **/
+	static function cannotDraw(kind:String):Void
+	{
+		if (cannot.indexOf(kind) < 0) cannot.push(kind);
+		counts.count(kind + " (not drawn)");
+	}
+
+	/** Whether a command the shape walk left out is one the renderer cannot draw (a gradient's stops past 15 are drawn, the first 15). **/
+	static function undrawn(skipped:String):Bool
+	{
+		return !StringTools.startsWith(skipped, "gradient");
 	}
 
 	static function end():Bytes
@@ -265,6 +292,10 @@ class RRSync
 			case TEXT: "text";
 			default: "other (not drawn)";
 		});
+		if (Std.isOfType(object, Video)) cannotDraw("Video");
+		if (Std.isOfType(object, Tilemap)) cannotDraw("Tilemap");
+		if (object.__scale9Grid != null && object.__graphics != null) cannotDraw("scale9Grid");
+		if (object.__shader != null) cannotDraw("shader");
 
 		var m = stageRoot ? object.__renderTransform : object.__transform;
 		if (node.fresh || m.a != node.a || m.b != node.b || m.c != node.c || m.d != node.d || m.tx != node.tx || m.ty != node.ty)
@@ -310,6 +341,7 @@ class RRSync
 		}
 		node.alpha = object.__alpha;
 		var blend = object.__blendMode != null ? (cast object.__blendMode : Int) : 10;
+		if (blend == SHADER_BLEND) cannotDraw("BlendMode.SHADER");
 		if (node.fresh ? blend != 10 : blend != node.blend)
 		{
 			out.writeByte(SET_BLEND_MODE);
@@ -400,8 +432,16 @@ class RRSync
 	/** The node's content from a Graphics: sent when OpenFL marked it changed (or it is another one); its bitmap fills kept alive. **/
 	static function graphics(node:NodeState, graphics:Graphics):Void
 	{
+		graphicsContent(node, graphics);
+		if (node.cannot != null) for (kind in node.cannot)
+			cannotDraw(kind);
+	}
+
+	static function graphicsContent(node:NodeState, graphics:Graphics):Void
+	{
 		if (graphics == null)
 		{
+			node.cannot = null;
 			if (node.content)
 			{
 				out.writeByte(CLEAR_CONTENT);
@@ -417,6 +457,8 @@ class RRSync
 			var shape = RRWalk.shape(graphics);
 			for (s in shape.skipped)
 				counts.count(s + " (not drawn)");
+			var undrawnKinds = [for (s in shape.skipped) if (undrawn(s)) s];
+			node.cannot = undrawnKinds.length > 0 ? undrawnKinds : null;
 			graphics.__rrDirty = false;
 			// (no other renderer reads the flag when RR draws the window, as after the Cairo renderer)
 			if (RRRenderer.drawsWindow) graphics.__dirty = false;
@@ -507,6 +549,8 @@ class RRSync
 			var count = 0;
 			for (f in list)
 				if (RRFilters.write(written, f)) count++;
+				else
+					cannotDraw(Std.isOfType(f, ShaderFilter) ? "ShaderFilter" : Type.getClassName(Type.getClass(f)));
 			if (count > 0)
 			{
 				var all = new BytesOutput();
@@ -634,6 +678,10 @@ private class NodeState
 	public var content:Bool = false;
 
 	public var graphics:Graphics;
+
+	/** What its graphics hold that the renderer cannot draw (shader fills, triangles, ...), by name; null for nothing. **/
+	public var cannot:Array<String>;
+
 	public var fillBitmaps:Array<BitmapData>;
 	public var bitmap:Int = -1;
 	public var smoothing:Bool = false;
