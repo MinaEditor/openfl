@@ -57,6 +57,9 @@ enum abstract RRKind(Int) to Int
 	/** A Bitmap: draws its BitmapData (RRSync sends its id). **/
 	var BITMAP = 2;
 
+	/** A TextField: its text from RRText. **/
+	var TEXT = 3;
+
 	/** Anything else (a Video, a Tilemap, ...): not drawn by the trial. **/
 	var OTHER = 4;
 }

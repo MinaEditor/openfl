@@ -14,6 +14,7 @@ import openfl.display.Shape;
 import openfl.display.Stage;
 import openfl.geom.ColorTransform;
 import openfl.geom.Matrix;
+import openfl.text.TextField;
 import openfl.display._internal.RRScene;
 
 /**
@@ -29,6 +30,8 @@ import openfl.display._internal.RRScene;
 	- a Graphics: sent again only when OpenFL marked it changed (`Graphics.__rrDirty`, set with
 	  `__dirty` and cleared by this walk alone, so that an OpenGL window and BitmapData.draw by RR
 	  do not take each other's changes) or it is another Graphics;
+	- a TextField: laid out and sent again only when OpenFL marked it changed (`TextField.__rrDirty`,
+	  set with `__dirty`);
 	- a Bitmap: its BitmapData's id (RRBitmaps hands new pixels over when the image changed),
 	  smoothing and snapping.
 	A mask is the mask object's own node, placed by `SET_MASK_PLACED` in the coordinates of the
@@ -36,11 +39,13 @@ import openfl.display._internal.RRScene;
 	colour transform and blend mode in place of the source's own, its mask left out); a
 	BitmapData source has a node of its own.
 
-	Bitmap pixels cross the bridge once and again only when they change (RRBitmaps).
+	Fonts and bitmap pixels cross the bridge once and again only when they change (RRText,
+	RRBitmaps).
 **/
 @:access(openfl.display.DisplayObject)
 @:access(openfl.display.Graphics)
 @:access(openfl.display.Stage)
+@:access(openfl.text.TextField)
 @:access(openfl.geom.ColorTransform)
 @:access(openfl.geom.Transform)
 class RRSync
@@ -248,12 +253,13 @@ class RRSync
 		var id = node.id;
 		var shown = object.__children;
 		var kind:RRKind = if (shown != null) GROUP else if (Std.isOfType(object, Shape)) SHAPE else if (Std.isOfType(object,
-			Bitmap)) BITMAP else OTHER;
+			Bitmap)) BITMAP else if (Std.isOfType(object, TextField)) TEXT else OTHER;
 		counts.count(switch (kind)
 		{
 			case GROUP: "group";
 			case SHAPE: "shape";
 			case BITMAP: "bitmap";
+			case TEXT: "text";
 			default: "other (not drawn)";
 		});
 
@@ -325,6 +331,8 @@ class RRSync
 			case BITMAP:
 				var b:Bitmap = cast object;
 				bitmap(node, RRBitmaps.idOf(b.bitmapData), b.smoothing, b.pixelSnapping != null ? (cast b.pixelSnapping : Int) : 1);
+			case TEXT:
+				text(node, cast object);
 			default:
 		}
 
@@ -447,6 +455,28 @@ class RRSync
 			node.bitmap = id;
 			node.smoothing = smoothing;
 			node.snapping = snapping;
+		}
+	}
+
+	/** The node's content from a TextField: laid out and sent when OpenFL marked the field changed. **/
+	static function text(node:NodeState, field:TextField):Void
+	{
+		if (node.textSent && !field.__rrDirty && !field.__layoutDirty) return;
+		var data = RRText.of(field, counts);
+		field.__rrDirty = false;
+		if (RRRenderer.drawsWindow) field.__dirty = false;
+		node.textSent = true;
+		contentsSent++;
+		if (data != null)
+		{
+			RRText.encode(out, node.id, data);
+			node.content = true;
+		}
+		else if (node.content)
+		{
+			out.writeByte(CLEAR_CONTENT);
+			out.writeInt32(node.id);
+			node.content = false;
 		}
 	}
 
@@ -593,6 +623,7 @@ private class NodeState
 	public var bitmap:Int = -1;
 	public var smoothing:Bool = false;
 	public var snapping:Int = 1;
+	public var textSent:Bool = false;
 	public var filters:Bytes;
 	public var cache:Bool = false;
 	public var scroll:Array<Float>;

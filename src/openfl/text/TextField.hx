@@ -704,7 +704,13 @@ class TextField extends InteractiveObject
 	@:noCompletion private var __bounds:Rectangle;
 	@:noCompletion private var __caretIndex:Int;
 	@:noCompletion private var __cursorTimer:Timer;
+	#if (openfl_rr && (hl || cpp))
+	@:noCompletion private var __dirty(default, set):Bool;
+	/** Set with `__dirty`, cleared only by the Rust renderer's walk (RRSync). **/
+	@:noCompletion private var __rrDirty:Bool = true;
+	#else
 	@:noCompletion private var __dirty:Bool;
+	#end
 	@:noCompletion private var __displayAsPassword:Bool;
 	@:noCompletion private var __passwordChar:String;
 	@:noCompletion private var __domRender:Bool;
@@ -2356,6 +2362,14 @@ class TextField extends InteractiveObject
 			__disableInput();
 		}
 	}
+
+	#if (openfl_rr && (hl || cpp))
+	@:noCompletion private function set___dirty(value:Bool):Bool
+	{
+		if (value) __rrDirty = true;
+		return __dirty = value;
+	}
+	#end
 
 	@:noCompletion private function __updateLayout():Void
 	{

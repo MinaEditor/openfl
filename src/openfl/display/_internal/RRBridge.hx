@@ -19,8 +19,8 @@ import openfl.display.RRRenderer.RRTarget;
 
 	One tree of the library (rr.hdll on HashLink, rr.ndll on hxcpp: RRNative) lives as long as the
 	program; without the library (`ready()` false) nothing here draws and OpenFL draws as before. Each frame of a software window sends what
-	changed in the display list since the last walk (RRSync: the tree is kept, the bitmaps
-	too) and is drawn into the window's pixels (B, G, R, A premultiplied: format 1).
+	changed in the display list since the last walk (RRSync: the tree is kept, the bitmaps and
+	fonts too) and is drawn into the window's pixels (B, G, R, A premultiplied: format 1).
 	`BitmapData.draw` goes the same way into the bitmap's pixels (`drawInto`, OpenFL's
 	`BitmapData.__drawHook`), and `BitmapData.applyFilter` through `applyFilter`.
 
@@ -65,6 +65,8 @@ class RRBridge
 			return false;
 		}
 		tree = made;
+		// a new tree holds no font yet
+		RRText.begin();
 		return true;
 	}
 

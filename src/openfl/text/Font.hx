@@ -35,6 +35,11 @@ class Font #if lime extends LimeFont #end
 	**/
 	public var fontStyle:FontStyle;
 
+	#if (openfl_rr && (hl || cpp))
+	/** The file a font was made from by `fromBytes`: the Rust renderer reads a font from its file or its bytes. **/
+	@:noCompletion private var __rrBytes:haxe.io.Bytes;
+	#end
+
 	/**
 		The type of the font. This value can be any of the constants defined in
 		the FontType class.
@@ -140,6 +145,9 @@ class Font #if lime extends LimeFont #end
 		var font = new Font();
 		#if lime
 		font.__fromBytes(bytes);
+		#end
+		#if (openfl_rr && (hl || cpp))
+		font.__rrBytes = bytes;
 		#end
 
 		#if lime_cffi
