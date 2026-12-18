@@ -1110,6 +1110,18 @@ class DisplayObjectRenderer extends EventDispatcher
 				Rectangle.__pool.release(rect);
 			}
 
+			// a picture the OpenGL renderer made holds the parts without the object's colour (its
+			// renderer cancels it, see applyColorTransform): the colour is applied when the picture is
+			// drawn, over the whole of it, after the filters. A software picture has it in its pixels.
+			if (displayObject.__cacheBitmapRenderer != null && displayObject.__cacheBitmapRenderer.__type == OPENGL)
+			{
+				displayObject.__cacheBitmap.__worldColorTransform.__copyFrom(displayObject.__worldColorTransform);
+			}
+			else
+			{
+				displayObject.__cacheBitmap.__worldColorTransform.__identity();
+			}
+
 			updated = updateTransform;
 		}
 		else if (displayObject.__cacheBitmap != null)

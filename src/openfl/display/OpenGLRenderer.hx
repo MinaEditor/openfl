@@ -284,6 +284,13 @@ class OpenGLRenderer extends DisplayObjectRenderer
 			// INVERT only uses the object's alpha: draw it as a white silhouette (see __setBlendMode)
 			colorTransform = __invertSilhouette;
 		}
+		else if (colorTransform != null && __worldColorTransform != null)
+		{
+			// a renderer that draws into a cached picture or a BitmapData cancels the colour of
+			// what it draws (see __updateCacheBitmap and BitmapData.draw): the colour is applied
+			// to the finished picture, after the filters
+			colorTransform = __getColorTransform(colorTransform);
+		}
 
 		var enabled = (colorTransform != null && !colorTransform.__isDefault(true) && !__coverageOnly);
 		applyHasColorTransform(enabled);
