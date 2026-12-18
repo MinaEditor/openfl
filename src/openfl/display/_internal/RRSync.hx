@@ -11,6 +11,7 @@ import openfl.display.Graphics;
 import openfl.display.IBitmapDrawable;
 import openfl.display.RRRenderer;
 import openfl.display.Shape;
+import openfl.display.SimpleButton;
 import openfl.display.Stage;
 import openfl.geom.ColorTransform;
 import openfl.geom.Matrix;
@@ -44,6 +45,7 @@ import openfl.display._internal.RRScene;
 **/
 @:access(openfl.display.DisplayObject)
 @:access(openfl.display.Graphics)
+@:access(openfl.display.SimpleButton)
 @:access(openfl.display.Stage)
 @:access(openfl.text.TextField)
 @:access(openfl.geom.ColorTransform)
@@ -251,7 +253,8 @@ class RRSync
 		}
 		node.stamp = stamp;
 		var id = node.id;
-		var shown = object.__children;
+		// (a SimpleButton shows its current state as its one child, as OpenFL's renderers draw it)
+		var shown = children(object);
 		var kind:RRKind = if (shown != null) GROUP else if (Std.isOfType(object, Shape)) SHAPE else if (Std.isOfType(object,
 			Bitmap)) BITMAP else if (Std.isOfType(object, TextField)) TEXT else OTHER;
 		counts.count(switch (kind)
@@ -380,6 +383,18 @@ class RRSync
 		}
 		node.fresh = false;
 		return node;
+	}
+
+	/** The children a node has: a container's, or a SimpleButton's current state; null for a leaf. **/
+	static function children(object:DisplayObject):Array<DisplayObject>
+	{
+		if (object.__children != null) return object.__children;
+		if (Std.isOfType(object, SimpleButton))
+		{
+			var state = (cast object : SimpleButton).__currentState;
+			return state == null ? [] : [state];
+		}
+		return null;
 	}
 
 	/** The node's content from a Graphics: sent when OpenFL marked it changed (or it is another one); its bitmap fills kept alive. **/
