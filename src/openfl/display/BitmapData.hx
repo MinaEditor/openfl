@@ -140,6 +140,20 @@ class BitmapData implements IBitmapDrawable
 	@:noCompletion private static var __textureInternalFormat:Int;
 	#if lime
 	@:noCompletion private static var __tempVector:Vector2 = new Vector2();
+
+	/**
+		Another renderer for `draw()` (and so `drawWithQuality()`): called with the target and
+		the arguments of the call before OpenFL draws, it returns true when it has drawn and
+		OpenFL draws nothing. Unset (null) by default.
+	**/
+	@:noCompletion public static var __drawHook:BitmapData->IBitmapDrawable->Matrix->ColorTransform->BlendMode->Rectangle->Bool->Bool = null;
+
+	/**
+		Another renderer for `applyFilter()`: called with the target and the arguments of the
+		call, it returns true when it has applied the filter and OpenFL does nothing. Unset (null)
+		by default.
+	**/
+	@:noCompletion public static var __applyFilterHook:BitmapData->BitmapData->Rectangle->Point->BitmapFilter->Bool = null;
 	@:noCompletion private static var __fillRectRectangle:Rectangle = new Rectangle();
 	#end
 
@@ -357,6 +371,8 @@ class BitmapData implements IBitmapDrawable
 	public function applyFilter(sourceBitmapData:BitmapData, sourceRect:Rectangle, destPoint:Point, filter:BitmapFilter):Void
 	{
 		if (!readable || sourceBitmapData == null || !sourceBitmapData.readable) return;
+
+		if (__applyFilterHook != null && __applyFilterHook(this, sourceBitmapData, sourceRect, destPoint, filter)) return;
 
 		// TODO: Ways to optimize this?
 
@@ -909,6 +925,8 @@ class BitmapData implements IBitmapDrawable
 			clipRect:Rectangle = null, smoothing:Bool = false):Void
 	{
 		if (source == null) return;
+
+		if (__drawHook != null && __drawHook(this, source, matrix, colorTransform, blendMode, clipRect, smoothing)) return;
 
 		var wasVisible = true;
 		var sourceAsDisplayObject:DisplayObject = null;
