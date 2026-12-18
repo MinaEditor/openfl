@@ -283,17 +283,17 @@ class RRSync
 		// (a SimpleButton shows its current state as its one child, as OpenFL's renderers draw it)
 		var shown = children(object);
 		var kind:RRKind = if (shown != null) GROUP else if (Std.isOfType(object, Shape)) SHAPE else if (Std.isOfType(object,
-			Bitmap)) BITMAP else if (Std.isOfType(object, TextField)) TEXT else OTHER;
+			Bitmap)) BITMAP else if (Std.isOfType(object, TextField)) TEXT else if (Std.isOfType(object, Tilemap)) TILEMAP else OTHER;
 		counts.count(switch (kind)
 		{
 			case GROUP: "group";
 			case SHAPE: "shape";
 			case BITMAP: "bitmap";
 			case TEXT: "text";
+			case TILEMAP: "tilemap";
 			default: "other (not drawn)";
 		});
 		if (Std.isOfType(object, Video)) cannotDraw("Video");
-		if (Std.isOfType(object, Tilemap)) cannotDraw("Tilemap");
 		if (object.__scale9Grid != null && object.__graphics != null) cannotDraw("scale9Grid");
 		if (object.__shader != null) cannotDraw("shader");
 
@@ -368,6 +368,8 @@ class RRSync
 				bitmap(node, RRBitmaps.idOf(b.bitmapData), b.smoothing, b.pixelSnapping != null ? (cast b.pixelSnapping : Int) : 1);
 			case TEXT:
 				text(node, cast object);
+			case TILEMAP:
+				tiles(node, cast object);
 			default:
 		}
 
@@ -513,6 +515,35 @@ class RRSync
 			node.smoothing = smoothing;
 			node.snapping = snapping;
 		}
+	}
+
+	/**
+		The node's content from a Tilemap (RRTiles): all its tiles in one command, sent when a tile
+		changed (`Tile.__rrDirty`), the tilemap's own settings differ, or a tileset's bitmap got
+		another id; its bitmaps kept alive.
+	**/
+	static function tiles(node:NodeState, tilemap:Tilemap):Void
+	{
+		var settings = RRTiles.settings(tilemap);
+		var ids = node.tileBitmaps == null ? null : [for (b in node.tileBitmaps) RRBitmaps.idOf(b)];
+		var same = node.tileSettings != null && ids != null && sameInts(ids, node.tileIds) && settings.length == node.tileSettings.length;
+		if (same) for (i in 0...settings.length)
+			if (settings[i] != node.tileSettings[i]) same = false;
+		if (same && !RRTiles.changed(tilemap))
+		{
+			if (node.cannot != null) for (kind in node.cannot)
+				cannotDraw(kind);
+			return;
+		}
+		var written = RRTiles.write(out, node.id, tilemap);
+		contentsSent++;
+		node.content = true;
+		node.tileSettings = settings;
+		node.tileBitmaps = written.bitmaps;
+		node.tileIds = [for (b in written.bitmaps) RRBitmaps.idOf(b)];
+		node.cannot = written.cannot.length > 0 ? written.cannot : null;
+		if (node.cannot != null) for (kind in node.cannot)
+			cannotDraw(kind);
 	}
 
 	/** The node's content from a TextField: laid out and sent when OpenFL marked the field changed. **/
@@ -683,6 +714,12 @@ private class NodeState
 	public var cannot:Array<String>;
 
 	public var fillBitmaps:Array<BitmapData>;
+
+	/** A tilemap's settings, bitmaps and their ids as sent (RRTiles); null before. **/
+	public var tileSettings:Array<Dynamic>;
+
+	public var tileBitmaps:Array<BitmapData>;
+	public var tileIds:Array<Int>;
 	public var bitmap:Int = -1;
 	public var smoothing:Bool = false;
 	public var snapping:Int = 1;

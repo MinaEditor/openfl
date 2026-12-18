@@ -60,8 +60,11 @@ enum abstract RRKind(Int) to Int
 	/** A TextField: its text from RRText. **/
 	var TEXT = 3;
 
-	/** Anything else (a Video, a Tilemap, ...): not drawn by the trial. **/
+	/** Anything else (a Video, ...): not drawn. **/
 	var OTHER = 4;
+
+	/** A Tilemap: its tiles from RRTiles. **/
+	var TILEMAP = 5;
 }
 
 /**
