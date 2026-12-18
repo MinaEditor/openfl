@@ -586,6 +586,26 @@ class DisplayObjectRenderer extends EventDispatcher
 				needRender = true;
 			}
 
+			// nor the bitmaps themselves: the OpenGL renderer leaves its pixels in textures and the
+			// result of its filter passes in whichever bitmap the last pass wrote, the software
+			// renderers in images; each kind reusing the other's bitmaps showed stale or empty
+			// pixels (an object with a ColorMatrixFilter left out of a BitmapData.draw after the
+			// window, a glowing object gone from the window after the draw). So when another kind
+			// of renderer draws the object than the one that made its bitmaps, they start anew.
+			if (displayObject.__cacheBitmapRendererType != null && displayObject.__cacheBitmapRendererType != renderer.__type)
+			{
+				needRender = true;
+				for (old in [displayObject.__cacheBitmapData, displayObject.__cacheBitmapData2, displayObject.__cacheBitmapData3])
+				{
+					if (old != null) old.dispose();
+				}
+				displayObject.__cacheBitmapData = null;
+				displayObject.__cacheBitmapData2 = null;
+				displayObject.__cacheBitmapData3 = null;
+				displayObject.__cacheBitmapRenderer = null;
+			}
+			displayObject.__cacheBitmapRendererType = renderer.__type;
+
 			// Ensure that cached bitmap is updated after changes to scrollRect
 			if (!needRender)
 			{
