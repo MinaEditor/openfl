@@ -811,7 +811,11 @@ class DisplayObjectRenderer extends EventDispatcher
 
 				displayObject.__cacheBitmapRenderer.__pixelRatio = pixelRatio;
 
-				displayObject.__cacheBitmapRenderer.__worldColorTransform.__copyFrom(colorTransform);
+				// the parts are drawn without the object's whole colour, its holders' included: that
+				// colour (relative to this renderer) goes over the finished picture, after the filters.
+				// Cancelling only the relative colour left a holder's colour in the parts, and the
+				// holder's own picture then applied it a second time.
+				displayObject.__cacheBitmapRenderer.__worldColorTransform.__copyFrom(displayObject.__worldColorTransform);
 				displayObject.__cacheBitmapRenderer.__worldColorTransform.__invert();
 
 				displayObject.__isCacheBitmapRender = true;
