@@ -2557,6 +2557,20 @@ class CanvasGraphics
 
 	public static function render(graphics:Graphics, renderer:CanvasRenderer):Void
 	{
+		#if ((js && html5) && !(openfl_legacy_scale9grid && !canvas))
+		// an object cut by a 9-slice grid is drawn as its placed commands (see Scale9GridCut)
+		if (Scale9GridCut.enter(graphics))
+		{
+			__render(graphics, renderer);
+			Scale9GridCut.leave(graphics);
+			return;
+		}
+		#end
+		__render(graphics, renderer);
+	}
+
+	private static function __render(graphics:Graphics, renderer:CanvasRenderer):Void
+	{
 		#if (js && html5)
 		CanvasGraphics.graphics = graphics;
 		CanvasGraphics.allowSmoothing = renderer.__allowSmoothing;

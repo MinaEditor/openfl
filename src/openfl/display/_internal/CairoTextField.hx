@@ -32,6 +32,20 @@ class CairoTextField
 {
 	public static function render(textField:TextField, renderer:CairoRenderer, transform:Matrix):Void
 	{
+		#if (lime_cairo && !(openfl_legacy_scale9grid && !cairo))
+		// a text field inside an object with a 9-slice grid is scaled plainly (see Scale9GridCut)
+		if (Scale9GridCut.enter(textField.__graphics))
+		{
+			__render(textField, renderer, transform);
+			Scale9GridCut.leave(textField.__graphics);
+			return;
+		}
+		#end
+		__render(textField, renderer, transform);
+	}
+
+	private static function __render(textField:TextField, renderer:CairoRenderer, transform:Matrix):Void
+	{
 		#if lime_cairo
 		var textEngine = textField.__textEngine;
 		// textBounds maximizes rendering efficiency by clipping the rectangle to a minimal size containing only the text. Measurements

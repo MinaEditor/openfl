@@ -2482,6 +2482,20 @@ class CairoGraphics
 
 	public static function render(graphics:Graphics, renderer:CairoRenderer):Void
 	{
+		#if (lime_cairo && !(openfl_legacy_scale9grid && !cairo))
+		// an object cut by a 9-slice grid is drawn as its placed commands (see Scale9GridCut)
+		if (Scale9GridCut.enter(graphics))
+		{
+			__render(graphics, renderer);
+			Scale9GridCut.leave(graphics);
+			return;
+		}
+		#end
+		__render(graphics, renderer);
+	}
+
+	private static function __render(graphics:Graphics, renderer:CairoRenderer):Void
+	{
 		#if lime_cairo
 		CairoGraphics.graphics = graphics;
 		CairoGraphics.allowSmoothing = renderer.__allowSmoothing;

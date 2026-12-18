@@ -6,6 +6,7 @@ import openfl.display._internal.CanvasGraphics;
 import openfl.display._internal.Context3DBuffer;
 import openfl.display._internal.DrawCommandBuffer;
 import openfl.display._internal.DrawCommandReader;
+import openfl.display._internal.Scale9GridCut;
 import openfl.display._internal.ShaderBuffer;
 import openfl.display3D.IndexBuffer3D;
 import openfl.display3D.VertexBuffer3D;
@@ -72,6 +73,8 @@ import js.html.CanvasRenderingContext2D;
 	@:noCompletion private var __positionY:Float;
 	@:noCompletion private var __quadBuffer:Context3DBuffer;
 	@:noCompletion private var __renderTransform:Matrix;
+	/** The state of a 9-slice cut while this is drawn (see Scale9GridCut), null until a grid concerned it. **/
+	@:noCompletion private var __scale9Cut:Scale9GridCut;
 	@:noCompletion private var __shaderBufferPool:ObjectPool<ShaderBuffer>;
 	@:noCompletion private var __softwareDirty:Bool;
 	@:noCompletion private var __strokePadding:Float;
@@ -1696,6 +1699,24 @@ import js.html.CanvasRenderingContext2D;
 
 		var px = matrix.__transformInverseX(x, y);
 		var py = matrix.__transformInverseY(x, y);
+
+		#if (((js && html5) && !(openfl_legacy_scale9grid && !canvas)) || (!(js && html5) && !(openfl_legacy_scale9grid && !cairo)))
+		// an object cut by a 9-slice grid is hit where its placed commands are drawn (see Scale9GridCut)
+		if (Scale9GridCut.enter(this))
+		{
+			Scale9GridCut.placedPoint(this, px, py);
+			var hit = __hitTestAt(Scale9GridCut.placedX, Scale9GridCut.placedY, shapeFlag);
+			Scale9GridCut.leave(this);
+			return hit;
+		}
+		#end
+
+		return __hitTestAt(px, py, shapeFlag);
+	}
+
+	@:noCompletion private function __hitTestAt(px:Float, py:Float, shapeFlag:Bool):Bool
+	{
+		if (__bounds == null) return false;
 
 		if (px > __bounds.x && py > __bounds.y && __bounds.contains(px, py))
 		{
