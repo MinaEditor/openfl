@@ -280,14 +280,17 @@ class ConvolutionFilter extends BitmapFilter
 		// On native targets the pixel bytes are read and written through
 		// haxe.io.Bytes, a plain memory access, typed-array element access is a
 		// call per byte there. The byte order and the premultiplied conversion
-		// follow lime.math.RGBA exactly. On js RGBA is used as is.
+		// follow lime.math.RGBA exactly. On js RGBA is used as is: the buffer of the
+		// pixels is a js.lib.ArrayBuffer there, no haxe.io.Bytes.
 		#if js
 		var direct = false;
+		var sourceBytes:haxe.io.Bytes = null;
+		var destBytes:haxe.io.Bytes = null;
 		#else
 		var direct = true;
+		var sourceBytes:haxe.io.Bytes = sourceData.buffer;
+		var destBytes:haxe.io.Bytes = destData.buffer;
 		#end
-		var sourceBytes:haxe.io.Bytes = direct ? sourceData.buffer : null;
-		var destBytes:haxe.io.Bytes = direct ? destData.buffer : null;
 		var sr = 0, sg = 1, sb = 2, sa = 3; // channel byte positions in the source
 		switch (sourceFormat)
 		{
