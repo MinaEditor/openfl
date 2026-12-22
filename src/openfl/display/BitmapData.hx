@@ -3,6 +3,7 @@ package openfl.display;
 #if !flash
 import openfl.display._internal.IBitmapDrawableType;
 import openfl.display._internal.PerlinNoise;
+import openfl.display._internal.Scale9GridCut;
 import openfl.display3D._internal.GLFramebuffer;
 import openfl.display3D._internal.GLRenderbuffer;
 import openfl.display3D.textures.TextureBase;
@@ -951,6 +952,7 @@ class BitmapData implements IBitmapDrawable
 		// a clipping layer of the parent's timeline belongs to the parent, which is not drawn: in Flash
 		// it is not the source's mask, and is not applied (a mask set on the source is)
 		var clippingLayer:DisplayObject = null;
+		var drawnBefore:DisplayObject = null;
 
 		if (sourceAsDisplayObject != null)
 		{
@@ -966,6 +968,10 @@ class BitmapData implements IBitmapDrawable
 			// The identity keeps what is part of the content: a scrollRect, a text field's text offset.
 			__updateTransformsInOwnSpace(sourceAsDisplayObject);
 			transform.identity();
+
+			// (a grid of its parent is not part of it either; a draw inside this one gives it back)
+			drawnBefore = Scale9GridCut.drawnAlone;
+			Scale9GridCut.drawnAlone = sourceAsDisplayObject;
 		}
 		else
 		{
@@ -1118,6 +1124,8 @@ class BitmapData implements IBitmapDrawable
 
 		if (sourceAsDisplayObject != null)
 		{
+			Scale9GridCut.drawnAlone = drawnBefore;
+
 			// back to its clipping layer and the transforms of its place in the display list
 			if (clippingLayer != null)
 			{

@@ -38,7 +38,7 @@ import openfl.geom.Rectangle;
 	  picture inside the object) takes that cell's scale.
 	- The scale is the object's own: an object with a grid inside a scaled parent is cut by its
 	  own scale, and the parent scales the result plainly.
-	- Not cut (scaled plainly): an object turned (0.02 degrees or more), skewed or mirrored; a
+	- Not cut (scaled plainly): a child Shape that `BitmapData.draw` draws alone; an object turned (0.02 degrees or more), skewed or mirrored; a
 	  mask or an object inside one; a Bitmap; an object whose grid does not lie inside its box
 	  (the player refuses such a grid, ArgumentError #2004); and here also a Graphics with
 	  triangles, quads, tiles, shader fills or overrides.
@@ -65,6 +65,12 @@ class Scale9GridCut
 	public static var placedX:Float = 0;
 
 	public static var placedY:Float = 0;
+
+	/**
+		The object a running `BitmapData.draw` draws, null without one: it is drawn in its own
+		space, without its parent, so that its parent's grid does not cut it.
+	**/
+	public static var drawnAlone:DisplayObject = null;
 
 	private var active:Bool;
 	private var cut:Bool;
@@ -135,7 +141,7 @@ class Scale9GridCut
 		{
 			cutBy = owner;
 		}
-		else if (Std.isOfType(owner, Shape) && owner.parent != null && owner.parent.__scale9Grid != null)
+		else if (owner != drawnAlone && Std.isOfType(owner, Shape) && owner.parent != null && owner.parent.__scale9Grid != null)
 		{
 			cutBy = owner.parent;
 			inner = owner.__transform;
