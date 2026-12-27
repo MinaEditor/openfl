@@ -67,7 +67,7 @@ class RRNine
 	public static function of(object:DisplayObject, plain:DisplayObject->RRShape):RRNine
 	{
 		var grid = object.__scale9Grid;
-		if (grid == null || object.__isMask || Std.isOfType(object, Bitmap)) return null;
+		if (grid == null || object.__isMask || #if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (object, Bitmap)) return null;
 		var m = object.__transform;
 		var turned = Math.abs(m.b) > TINY || Math.abs(m.c) > TINY || Math.abs(object.__rotation) >= 0.02;
 		if (turned || m.a <= 0 || m.d <= 0) return null;
@@ -88,7 +88,7 @@ class RRNine
 		}
 		if (object.__children != null) for (child in object.__children)
 		{
-			if (Std.isOfType(child, Shape))
+			if (#if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (child, Shape))
 			{
 				if (child.__graphics == null) continue;
 				var shape = plain(child);

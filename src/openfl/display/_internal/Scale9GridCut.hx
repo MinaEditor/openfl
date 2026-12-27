@@ -141,7 +141,10 @@ class Scale9GridCut
 		{
 			cutBy = owner;
 		}
-		else if (owner != drawnAlone && Std.isOfType(owner, Shape) && owner.parent != null && owner.parent.__scale9Grid != null)
+		else if (owner != drawnAlone
+			&& #if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (owner, Shape)
+			&& owner.parent != null
+			&& owner.parent.__scale9Grid != null)
 		{
 			cutBy = owner.parent;
 			inner = owner.__transform;
@@ -367,7 +370,7 @@ class Scale9GridCut
 	private function axesOf(object:DisplayObject):Axes
 	{
 		var grid = object.__scale9Grid;
-		if (grid == null || object.__isMask || Std.isOfType(object, Bitmap)) return null;
+		if (grid == null || object.__isMask || #if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (object, Bitmap)) return null;
 		var m = object.__transform;
 		var turned = Math.abs(m.b) > TINY || Math.abs(m.c) > TINY || Math.abs(object.__rotation) >= 0.02;
 		if (turned || m.a <= 0 || m.d <= 0) return null;
@@ -826,7 +829,7 @@ private class Measure
 			for (child in object.__children)
 			{
 				measure.children.push(child);
-				if (Std.isOfType(child, Shape))
+				if (#if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (child, Shape))
 				{
 					var cg = child.__graphics;
 					var t = child.__transform;

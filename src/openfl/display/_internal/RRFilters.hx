@@ -31,13 +31,13 @@ class RRFilters
 	/** Writes one filter; false when the bridge does not know it (nothing is written then). **/
 	public static function write(out:BytesOutput, filter:Dynamic):Bool
 	{
-		if (Std.isOfType(filter, BlurFilter))
+		if (#if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (filter, BlurFilter))
 		{
 			var f:BlurFilter = cast filter;
 			out.writeByte(BLUR);
 			blur(out, f.blurX, f.blurY, f.quality);
 		}
-		else if (Std.isOfType(filter, DropShadowFilter))
+		else if (#if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (filter, DropShadowFilter))
 		{
 			var f:DropShadowFilter = cast filter;
 			out.writeByte(DROP_SHADOW);
@@ -51,7 +51,7 @@ class RRFilters
 			out.writeByte(f.inner ? 1 : 0);
 			out.writeByte(f.hideObject ? 1 : 0);
 		}
-		else if (Std.isOfType(filter, GlowFilter))
+		else if (#if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (filter, GlowFilter))
 		{
 			var f:GlowFilter = cast filter;
 			out.writeByte(GLOW);
@@ -62,7 +62,7 @@ class RRFilters
 			out.writeByte(f.knockout ? 1 : 0);
 			out.writeByte(f.inner ? 1 : 0);
 		}
-		else if (Std.isOfType(filter, BevelFilter))
+		else if (#if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (filter, BevelFilter))
 		{
 			var f:BevelFilter = cast filter;
 			out.writeByte(BEVEL);
@@ -77,20 +77,20 @@ class RRFilters
 			out.writeByte(placement(f.type));
 			out.writeByte(f.knockout ? 1 : 0);
 		}
-		else if (Std.isOfType(filter, GradientGlowFilter))
+		else if (#if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (filter, GradientGlowFilter))
 		{
 			// (typed: on HashLink a Dynamic read of a property skips its getter)
 			var f:GradientGlowFilter = cast filter;
 			out.writeByte(GRADIENT_GLOW);
 			gradient(out, f.blurX, f.blurY, f.quality, f.strength, f.angle, f.distance, f.type, f.knockout, f.colors, f.alphas, f.ratios);
 		}
-		else if (Std.isOfType(filter, GradientBevelFilter))
+		else if (#if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (filter, GradientBevelFilter))
 		{
 			var f:GradientBevelFilter = cast filter;
 			out.writeByte(GRADIENT_BEVEL);
 			gradient(out, f.blurX, f.blurY, f.quality, f.strength, f.angle, f.distance, f.type, f.knockout, f.colors, f.alphas, f.ratios);
 		}
-		else if (Std.isOfType(filter, ConvolutionFilter))
+		else if (#if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (filter, ConvolutionFilter))
 		{
 			var f:ConvolutionFilter = cast filter;
 			var columns = f.matrixX < 0 ? 0 : f.matrixX > 255 ? 255 : f.matrixX;
@@ -109,7 +109,7 @@ class RRFilters
 			out.writeInt32(f.color & 0xFFFFFF);
 			out.writeDouble(f.alpha);
 		}
-		else if (Std.isOfType(filter, DisplacementMapFilter))
+		else if (#if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (filter, DisplacementMapFilter))
 		{
 			var f:DisplacementMapFilter = cast filter;
 			var map = RRBitmaps.idOf(f.mapBitmap);
@@ -132,7 +132,7 @@ class RRFilters
 			out.writeInt32(f.color & 0xFFFFFF);
 			out.writeDouble(f.alpha);
 		}
-		else if (Std.isOfType(filter, ColorMatrixFilter))
+		else if (#if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (filter, ColorMatrixFilter))
 		{
 			var f:ColorMatrixFilter = cast filter;
 			out.writeByte(COLOR_MATRIX);
