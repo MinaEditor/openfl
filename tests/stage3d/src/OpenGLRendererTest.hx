@@ -28,6 +28,9 @@ class OpenGLRendererTest extends Test
 		context.__state = new Context3DState();
 		renderer = Type.createEmptyInstance(OpenGLRenderer);
 		renderer.__context3D = context;
+		// no constructor ran, so these are null on dynamic targets: where the picture of a blend group begins, zero outside of one
+		renderer.__groupOffsetX = 0;
+		renderer.__groupOffsetY = 0;
 	}
 
 	// The pixels that the rectangle of the window clips to: the first ones, and those after the last ones
@@ -40,7 +43,8 @@ class OpenGLRendererTest extends Test
 		// Context3D multiplies by the scale of the window, and drops the fraction
 		var rect = context.__state.scissorRectangle;
 		var multiplier = highDPI ? scale : 1.0;
-		var left = Std.int(rect.x * multiplier), top = Std.int(rect.y * multiplier);
+		var left = Std.int(rect.x * multiplier),
+			top = Std.int(rect.y * multiplier);
 		return [
 			left,
 			top,
