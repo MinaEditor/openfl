@@ -43,8 +43,7 @@ class OpenGLRendererTest extends Test
 		// Context3D multiplies by the scale of the window, and drops the fraction
 		var rect = context.__state.scissorRectangle;
 		var multiplier = highDPI ? scale : 1.0;
-		var left = Std.int(rect.x * multiplier),
-			top = Std.int(rect.y * multiplier);
+		var left = Std.int(rect.x * multiplier), top = Std.int(rect.y * multiplier);
 		return [
 			left,
 			top,
