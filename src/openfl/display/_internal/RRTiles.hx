@@ -51,8 +51,13 @@ class RRTiles
 	public static function settings(tilemap:Tilemap):Array<Dynamic>
 	{
 		return [
-			tilemap.smoothing, tilemap.tileAlphaEnabled, tilemap.tileColorTransformEnabled, tilemap.tileBlendModeEnabled, tilemap.__width,
-			tilemap.__height, tilemap.__tileset
+			tilemap.smoothing,
+			tilemap.tileAlphaEnabled,
+			tilemap.tileColorTransformEnabled,
+			tilemap.tileBlendModeEnabled,
+			tilemap.__width,
+			tilemap.__height,
+			tilemap.__tileset
 		];
 	}
 
@@ -184,7 +189,7 @@ class RRTiles
 		{
 			for (v in [
 				color.redMultiplier, color.greenMultiplier, color.blueMultiplier, color.alphaMultiplier,
-				color.redOffset, color.greenOffset, color.blueOffset, color.alphaOffset
+				    color.redOffset,     color.greenOffset,     color.blueOffset,     color.alphaOffset
 			])
 				out.writeDouble(v);
 		}
@@ -202,8 +207,12 @@ class RRTiles
 	{
 		if (outer == null) return inner;
 		return new ColorTransform(outer.redMultiplier * inner.redMultiplier, outer.greenMultiplier * inner.greenMultiplier,
-			outer.blueMultiplier * inner.blueMultiplier, outer.alphaMultiplier * inner.alphaMultiplier, outer.redOffset + inner.redOffset,
-			outer.greenOffset + inner.greenOffset, outer.blueOffset + inner.blueOffset, outer.alphaOffset + inner.alphaOffset);
+			outer.blueMultiplier * inner.blueMultiplier, outer.alphaMultiplier * inner.alphaMultiplier, outer.redOffset
+			+ inner.redOffset,
+			outer.greenOffset
+			+ inner.greenOffset, outer.blueOffset
+			+ inner.blueOffset, outer.alphaOffset
+			+ inner.alphaOffset);
 	}
 }
 #end

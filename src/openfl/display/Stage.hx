@@ -1453,7 +1453,8 @@ class Stage extends DisplayObjectContainer #if lime implements IModule #end
 				// without its library (hxcpp: rr.ndll beside the program) Cairo draws, as without the define
 				if (openfl.display._internal.RRBridge.ready()) __renderer = new RRRenderer();
 				#if lime_cairo
-				else __renderer = new CairoRenderer(window.context.cairo);
+				else
+					__renderer = new CairoRenderer(window.context.cairo);
 				#end
 				#elseif lime_cairo
 				__renderer = new CairoRenderer(window.context.cairo);

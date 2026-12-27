@@ -736,6 +736,7 @@ class TextField extends InteractiveObject
 	@:noCompletion private var __cursorTimer:Timer;
 	#if (openfl_rr && (hl || cpp))
 	@:noCompletion private var __dirty(default, set):Bool;
+
 	/** Set with `__dirty`, cleared only by the Rust renderer's walk (RRSync). **/
 	@:noCompletion private var __rrDirty:Bool = true;
 	#else

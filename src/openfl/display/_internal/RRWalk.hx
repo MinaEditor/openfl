@@ -125,8 +125,8 @@ class RRWalk
 		return b.shape;
 	}
 
-	static function gradient(shape:RRShape, type:GradientType, colors:Array<Int>, alphas:Array<Float>, ratios:Array<Int>, m:Matrix,
-			spread:SpreadMethod, interpolation:InterpolationMethod, focal:Float):RRPaint
+	static function gradient(shape:RRShape, type:GradientType, colors:Array<Int>, alphas:Array<Float>, ratios:Array<Int>, m:Matrix, spread:SpreadMethod,
+			interpolation:InterpolationMethod, focal:Float):RRPaint
 	{
 		var p = new RRPaint(type == RADIAL ? 2 : 1);
 		p.matrix = matrix(m);
@@ -190,7 +190,8 @@ class RRWalk
 	/** ellipseWidth and ellipseHeight are the corner ellipse's diameters, as in drawRoundRect. **/
 	static function roundRect(p:RRPath, x:Float, y:Float, w:Float, h:Float, ew:Float, eh:Float):Void
 	{
-		var rx = Math.min(Math.abs(ew) / 2, Math.abs(w) / 2), ry = Math.min(Math.abs(eh) / 2, Math.abs(h) / 2);
+		var rx = Math.min(Math.abs(ew) / 2, Math.abs(w) / 2),
+			ry = Math.min(Math.abs(eh) / 2, Math.abs(h) / 2);
 		if (rx <= 0 || ry <= 0)
 		{
 			rect(p, x, y, w, h);

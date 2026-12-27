@@ -145,8 +145,8 @@ class RRFilters
 		return true;
 	}
 
-	static function gradient(out:BytesOutput, blurX:Float, blurY:Float, quality:Int, strength:Float, angle:Float, distance:Float, type:Dynamic,
-			knockout:Bool, colors:Array<Int>, alphas:Array<Float>, ratios:Array<Int>):Void
+	static function gradient(out:BytesOutput, blurX:Float, blurY:Float, quality:Int, strength:Float, angle:Float, distance:Float, type:Dynamic, knockout:Bool,
+			colors:Array<Int>, alphas:Array<Float>, ratios:Array<Int>):Void
 	{
 		blur(out, blurX, blurY, quality);
 		out.writeDouble(strength);

@@ -57,7 +57,15 @@ class RRStats
 		for (name in names)
 		{
 			var c:Dynamic = Reflect.field(counts.caches, name);
-			rows.push([prefix + name, c.entries, Math.round(c.bytes / 1024), c.hits, c.misses, c.invalidations, c.evictions]);
+			rows.push([
+				prefix + name,
+				c.entries,
+				Math.round(c.bytes / 1024),
+				c.hits,
+				c.misses,
+				c.invalidations,
+				c.evictions
+			]);
 		}
 		return rows;
 	}

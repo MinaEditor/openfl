@@ -58,8 +58,7 @@ class RRText
 		if (engine.background) data.pieces.push(RRTextPiece.rect(bx, by, bounds.width, bounds.height, opaque(engine.backgroundColor)));
 		if (engine.border)
 		{
-			data.pieces.push(RRTextPiece.frame(bx + 0.5, by + 0.5, Std.int(bounds.width - 1), Std.int(bounds.height - 1), 1,
-				opaque(engine.borderColor)));
+			data.pieces.push(RRTextPiece.frame(bx + 0.5, by + 0.5, Std.int(bounds.width - 1), Std.int(bounds.height - 1), 1, opaque(engine.borderColor)));
 		}
 		var inset = engine.border ? 1 : 0;
 		data.clip = [bx, by, bounds.width - inset, bounds.height - inset];
@@ -97,9 +96,14 @@ class RRText
 					y -= position.advance.y;
 				}
 				if (selecting) selection(field, group, run, data, scrollX, scrollY, ox, oy);
-				else data.pieces.push(run);
-				if (field.__caretIndex > -1 && engine.selectable && field.__selectionIndex == field.__caretIndex && field.__showCursor
-					&& group.startIndex <= field.__caretIndex && group.endIndex >= field.__caretIndex)
+				else
+					data.pieces.push(run);
+				if (field.__caretIndex > -1
+					&& engine.selectable
+					&& field.__selectionIndex == field.__caretIndex
+					&& field.__showCursor
+					&& group.startIndex <= field.__caretIndex
+					&& group.endIndex >= field.__caretIndex)
 				{
 					var advance = 0.0;
 					for (i in 0...(field.__caretIndex - group.startIndex))
@@ -124,8 +128,7 @@ class RRText
 		selected character's boundaries to the last's (2 px beyond a selection that runs on past
 		the run), the selected glyphs white over it, the others in the run's colour.
 	**/
-	static function selection(field:TextField, group:TextLayoutGroup, run:RRTextPiece, data:RRTextData, scrollX:Float, scrollY:Float,
-			ox:Float, oy:Float):Void
+	static function selection(field:TextField, group:TextLayoutGroup, run:RRTextPiece, data:RRTextData, scrollX:Float, scrollY:Float, ox:Float, oy:Float):Void
 	{
 		var start = Std.int(Math.min(field.__selectionIndex, field.__caretIndex));
 		var end = Std.int(Math.max(field.__selectionIndex, field.__caretIndex));
@@ -171,8 +174,7 @@ class RRText
 		var color = opaque(format.color != null ? format.color : 0);
 		if (format.underline)
 		{
-			var thickness = font.underlineThickness != 0 ? (font.underlineThickness / font.unitsPerEM) * format.size : Math.max(1.0,
-				0.05 * format.size);
+			var thickness = font.underlineThickness != 0 ? (font.underlineThickness / font.unitsPerEM) * format.size : Math.max(1.0, 0.05 * format.size);
 			var position = font.underlinePosition != 0 ? -(font.underlinePosition / font.unitsPerEM) * format.size : Math.floor(group.ascent * 0.185) + 0.5;
 			data.pieces.push(RRTextPiece.rect(x, baseline + position - thickness / 2, group.width, thickness, color));
 		}
@@ -316,8 +318,9 @@ class RRText
 		}
 		else
 		{
-			var bytes = StringTools.startsWith(key, "resource:") ? haxe.Resource.getBytes(key.substr(9)) : StringTools.startsWith(key,
-				"bytes:") ? fontBytes.get(key) : lime.utils.Assets.getBytes(key.substr(6));
+			var bytes = StringTools.startsWith(key,
+				"resource:") ? haxe.Resource.getBytes(key.substr(9)) : StringTools.startsWith(key,
+					"bytes:") ? fontBytes.get(key) : lime.utils.Assets.getBytes(key.substr(6));
 			if (bytes == null) return;
 			out.writeByte(FONT_DATA);
 			out.writeInt32(id);

@@ -900,7 +900,8 @@ class Context3DGraphics
 							renderer.applyBitmapData(blankBitmapData, true, repeat);
 							#if lime
 							var color:ARGB = (fill : ARGB);
-							var worldColorTransform = graphics.__owner.__worldColorTransform, fillColorTransform = renderer.__getColorTransform(worldColorTransform);
+							var worldColorTransform = graphics.__owner.__worldColorTransform,
+								fillColorTransform = renderer.__getColorTransform(worldColorTransform);
 							tempColorTransform.redMultiplier = worldColorTransform.redMultiplier;
 							tempColorTransform.greenMultiplier = worldColorTransform.greenMultiplier;
 							tempColorTransform.blueMultiplier = worldColorTransform.blueMultiplier;
@@ -1067,7 +1068,8 @@ class Context3DGraphics
 									renderer.applyBitmapData(blankBitmapData, true, repeat);
 									#if lime
 									var color:ARGB = (fill : ARGB);
-									var worldColorTransform = graphics.__owner.__worldColorTransform, fillColorTransform = renderer.__getColorTransform(worldColorTransform);
+									var worldColorTransform = graphics.__owner.__worldColorTransform,
+										fillColorTransform = renderer.__getColorTransform(worldColorTransform);
 									tempColorTransform.redMultiplier = worldColorTransform.redMultiplier;
 									tempColorTransform.greenMultiplier = worldColorTransform.greenMultiplier;
 									tempColorTransform.blueMultiplier = worldColorTransform.blueMultiplier;
@@ -1191,7 +1193,8 @@ class Context3DGraphics
 								renderer.applyBitmapData(blankBitmapData, true, repeat);
 								#if lime
 								var color:ARGB = (fill : ARGB);
-								var worldColorTransform = graphics.__owner.__worldColorTransform, fillColorTransform = renderer.__getColorTransform(worldColorTransform);
+								var worldColorTransform = graphics.__owner.__worldColorTransform,
+									fillColorTransform = renderer.__getColorTransform(worldColorTransform);
 								tempColorTransform.redMultiplier = worldColorTransform.redMultiplier;
 								tempColorTransform.greenMultiplier = worldColorTransform.greenMultiplier;
 								tempColorTransform.blueMultiplier = worldColorTransform.blueMultiplier;

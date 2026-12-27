@@ -323,7 +323,10 @@ class Scale9GridCut
 	/** The boxes of `fillBoxes`, kept while the commands and the inner matrix stay the same. **/
 	private function keptFillBoxes(commands:DrawCommandBuffer, inner:Matrix):Array<Box>
 	{
-		if (fillBoxesKept == null || commands.types != fillTypes || commands.types.length != fillLength || !sameMatrix(inner, fillInner))
+		if (fillBoxesKept == null
+			|| commands.types != fillTypes
+			|| commands.types.length != fillLength
+			|| !sameMatrix(inner, fillInner))
 		{
 			fillBoxesKept = fillBoxes(commands, inner);
 			fillTypes = commands.types;
@@ -486,7 +489,8 @@ class Scale9GridCut
 		}
 		function roundRect(x:Float, y:Float, w:Float, h:Float, ew:Float, eh:Float):Void
 		{
-			var rx = Math.min(Math.abs(ew) / 2, Math.abs(w) / 2), ry = Math.min(Math.abs(eh) / 2, Math.abs(h) / 2);
+			var rx = Math.min(Math.abs(ew) / 2, Math.abs(w) / 2),
+				ry = Math.min(Math.abs(eh) / 2, Math.abs(h) / 2);
 			if (rx <= 0 || ry <= 0)
 			{
 				rect(x, y, w, h);
@@ -516,9 +520,12 @@ class Scale9GridCut
 			if (inner != null) placedMatrix.concat(inner);
 			if (covered != null && covered.right - covered.left > TINY && covered.bottom - covered.top > TINY)
 			{
-				var left = axes.parentX * axes.x.map(covered.left), right = axes.parentX * axes.x.map(covered.right);
-				var top = axes.parentY * axes.y.map(covered.top), bottom = axes.parentY * axes.y.map(covered.bottom);
-				var scaleX = (right - left) / (covered.right - covered.left), scaleY = (bottom - top) / (covered.bottom - covered.top);
+				var left = axes.parentX * axes.x.map(covered.left),
+					right = axes.parentX * axes.x.map(covered.right);
+				var top = axes.parentY * axes.y.map(covered.top),
+					bottom = axes.parentY * axes.y.map(covered.bottom);
+				var scaleX = (right - left) / (covered.right - covered.left),
+					scaleY = (bottom - top) / (covered.bottom - covered.top);
 				placedMatrix.concat(new Matrix(scaleX, 0, 0, scaleY, left - covered.left * scaleX, top - covered.top * scaleY));
 			}
 			else
@@ -559,7 +566,8 @@ class Scale9GridCut
 				case BEGIN_GRADIENT_FILL:
 					covered = fillIndex < fills.length ? fills[fillIndex++] : null;
 					var c = data.readBeginGradientFill();
-					out.beginGradientFill(c.type, c.colors, c.alphas, c.ratios, gradient(c.type, c.matrix), c.spreadMethod, c.interpolationMethod, c.focalPointRatio);
+					out.beginGradientFill(c.type, c.colors, c.alphas, c.ratios, gradient(c.type, c.matrix), c.spreadMethod, c.interpolationMethod,
+						c.focalPointRatio);
 				case CUBIC_CURVE_TO:
 					var c = data.readCubicCurveTo();
 					cubicTo(c.controlX1, c.controlY1, c.controlX2, c.controlY2, c.anchorX, c.anchorY);
@@ -567,8 +575,10 @@ class Scale9GridCut
 					penY = c.anchorY;
 				case CURVE_TO:
 					var c = data.readCurveTo();
-					var px1 = mx(c.controlX, c.controlY), py1 = my(c.controlX, c.controlY);
-					var px = mx(c.anchorX, c.anchorY), py = my(c.anchorX, c.anchorY);
+					var px1 = mx(c.controlX, c.controlY),
+						py1 = my(c.controlX, c.controlY);
+					var px = mx(c.anchorX, c.anchorY),
+						py = my(c.anchorX, c.anchorY);
 					box.add(px1, py1);
 					box.add(px, py);
 					out.curveTo(px1, py1, px, py);
@@ -605,7 +615,8 @@ class Scale9GridCut
 				case LINE_GRADIENT_STYLE:
 					covered = null;
 					var c = data.readLineGradientStyle();
-					out.lineGradientStyle(c.type, c.colors, c.alphas, c.ratios, gradient(c.type, c.matrix), c.spreadMethod, c.interpolationMethod, c.focalPointRatio);
+					out.lineGradientStyle(c.type, c.colors, c.alphas, c.ratios, gradient(c.type, c.matrix), c.spreadMethod, c.interpolationMethod,
+						c.focalPointRatio);
 				case LINE_STYLE:
 					var c = data.readLineStyle();
 					// lines keep their own width against the object's scale; the parents' scale widens them
@@ -655,7 +666,8 @@ class Scale9GridCut
 		}
 		data.destroy();
 		placed = out;
-		placedBounds = box.empty ? new Rectangle() : new Rectangle(box.left - pad, box.top - pad, box.right - box.left + 2 * pad, box.bottom - box.top + 2 * pad);
+		placedBounds = box.empty ? new Rectangle() : new Rectangle(box.left - pad, box.top - pad, box.right - box.left + 2 * pad,
+			box.bottom - box.top + 2 * pad);
 	}
 }
 

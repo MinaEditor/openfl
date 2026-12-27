@@ -147,14 +147,17 @@ class BitmapData implements IBitmapDrawable
 		the arguments of the call before OpenFL draws, it returns true when it has drawn and
 		OpenFL draws nothing. Unset (null) by default; the Rust renderer's with -Dopenfl_rr.
 	**/
-	@:noCompletion public static var __drawHook:BitmapData->IBitmapDrawable->Matrix->ColorTransform->BlendMode->Rectangle->Bool->Bool = #if (openfl_rr && (hl || cpp)) openfl.display._internal.RRBridge.drawInto #else null #end;
+	@:noCompletion public static var __drawHook:BitmapData->IBitmapDrawable->Matrix->ColorTransform->BlendMode->Rectangle->Bool->Bool = #if (openfl_rr
+		&& (hl || cpp)) openfl.display._internal.RRBridge.drawInto #else null #end;
 
 	/**
 		Another renderer for `applyFilter()`: called with the target and the arguments of the
 		call, it returns true when it has applied the filter and OpenFL does nothing. Unset (null)
 		by default; the Rust renderer's with -Dopenfl_rr.
 	**/
-	@:noCompletion public static var __applyFilterHook:BitmapData->BitmapData->Rectangle->Point->BitmapFilter->Bool = #if (openfl_rr && (hl || cpp)) openfl.display._internal.RRBridge.applyFilter #else null #end;
+	@:noCompletion public static var __applyFilterHook:BitmapData->BitmapData->Rectangle->Point->BitmapFilter->
+		Bool = #if (openfl_rr && (hl || cpp)) openfl.display._internal.RRBridge.applyFilter #else null #end;
+
 	@:noCompletion private static var __fillRectRectangle:Rectangle = new Rectangle();
 	#end
 

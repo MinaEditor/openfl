@@ -47,6 +47,7 @@ static const char *rr_load_library()
 }
 ')
 #end
+
 /**
 	The binding of the Rust renderer's library (rust/docs/bridge.md, version 7), for HashLink and
 	for hxcpp. For the trial it lives here; phase 3 of the plan moves it to the Lime fork as
@@ -178,7 +179,13 @@ class RRNative
 		Draws the tree into the window's pixels as Lime's lock gives them (`pixels`, an address, and
 		`width`, `height`, `pitch`): the whole locked picture, `pitch * height` bytes.
 	**/
-	public static function treeDrawWindow(tree:Int, lock:{pixels:Dynamic, width:Int, height:Int, pitch:Int}, format:Int):Int
+	public static function treeDrawWindow(tree:Int, lock:
+		{
+			pixels:Dynamic,
+			width:Int,
+			height:Int,
+			pitch:Int
+		}, format:Int):Int
 	{
 		if (lock == null || lock.pixels == null) return rr_tree_draw_address(tree, 0.0, 0, 0, 0, 0, format);
 		var address:Float = lock.pixels;
@@ -282,33 +289,34 @@ class RRNative
 	// The natives: HashLink finds `@:hlNative("rr", name)` in rr.hdll (as `hlp_<name>`, with its
 	// type; its natives need a body, which never runs); hxcpp calls the `@:native` names, the
 	// pointers `load` found in rr.ndll (there they are `extern`: no body).
-
 	@:hlNative("rr", "version") @:native("rr_version") static #if cpp extern #end function rr_version():Int #if hl return 0 #end;
 
 	@:hlNative("rr", "tree_new") @:native("rr_tree_new") static #if cpp extern #end function rr_tree_new():Int #if hl return 0 #end;
 
 	@:hlNative("rr", "tree_free") @:native("rr_tree_free") static #if cpp extern #end function rr_tree_free(tree:Int):Int #if hl return 0 #end;
 
-	@:hlNative("rr", "tree_apply") @:native("rr_tree_apply") static #if cpp extern #end function rr_tree_apply(tree:Int, commands:NativeBytes, length:Int):Int #if hl return 0 #end;
+	@:hlNative("rr", "tree_apply") @:native("rr_tree_apply") static #if cpp extern #end function rr_tree_apply(tree:Int, commands:NativeBytes,
+			length:Int):Int #if hl return 0 #end;
 
-	@:hlNative("rr", "tree_draw") @:native("rr_tree_draw") static #if cpp extern #end function rr_tree_draw(tree:Int, pixels:NativeBytes, length:Int, offset:Int,
-		width:Int, height:Int, stride:Int, format:Int):Int #if hl return 0 #end;
+	@:hlNative("rr", "tree_draw") @:native("rr_tree_draw") static #if cpp extern #end function rr_tree_draw(tree:Int, pixels:NativeBytes, length:Int,
+			offset:Int, width:Int, height:Int, stride:Int, format:Int):Int #if hl return 0 #end;
 
 	@:hlNative("rr", "tree_draw_address") @:native("rr_tree_draw_address") static #if cpp extern #end function rr_tree_draw_address(tree:Int, address:Float,
-		length:Int, width:Int, height:Int, stride:Int, format:Int):Int #if hl return 0 #end;
+			length:Int, width:Int, height:Int, stride:Int, format:Int):Int #if hl return 0 #end;
 
-	@:hlNative("rr", "last_error") @:native("rr_last_error") static #if cpp extern #end function rr_last_error(buffer:NativeBytes, capacity:Int):Int #if hl return 0 #end;
+	@:hlNative("rr", "last_error") @:native("rr_last_error") static #if cpp extern #end function rr_last_error(buffer:NativeBytes,
+			capacity:Int):Int #if hl return 0 #end;
 
-	@:hlNative("rr", "bitmap_set") @:native("rr_bitmap_set") static #if cpp extern #end function rr_bitmap_set(tree:Int, id:Int, pixels:NativeBytes, length:Int,
-		offset:Int, width:Int, height:Int, stride:Int, format:Int):Int #if hl return 0 #end;
+	@:hlNative("rr", "bitmap_set") @:native("rr_bitmap_set") static #if cpp extern #end function rr_bitmap_set(tree:Int, id:Int, pixels:NativeBytes,
+			length:Int, offset:Int, width:Int, height:Int, stride:Int, format:Int):Int #if hl return 0 #end;
 
-	@:hlNative("rr", "stats") @:native("rr_stats") static #if cpp extern #end function rr_stats(tree:Int, buffer:NativeBytes, capacity:Int):Int #if hl return 0 #end;
+	@:hlNative("rr", "stats") @:native("rr_stats") static #if cpp extern #end function rr_stats(tree:Int, buffer:NativeBytes,
+			capacity:Int):Int #if hl return 0 #end;
 
 	@:hlNative("rr", "filter_apply") @:native("rr_filter_apply") static #if cpp extern #end function rr_filter_apply(tree:Int, pixels:NativeBytes, length:Int,
-		offset:Int, width:Int, height:Int, stride:Int, format:Int, call:NativeBytes, callLength:Int):Int #if hl return 0 #end;
+			offset:Int, width:Int, height:Int, stride:Int, format:Int, call:NativeBytes, callLength:Int):Int #if hl return 0 #end;
 }
 
 /** A buffer as the natives take it: HashLink's bytes, or a C pointer on hxcpp. **/
 private typedef NativeBytes = #if hl hl.Bytes #else cpp.RawPointer<cpp.UInt8> #end;
-
 #end

@@ -163,14 +163,15 @@ class RRSync
 			node.stamp = stamp;
 			bitmap(node, id, smoothing, 2);
 		}
-		else node = sync(cast source, false);
+		else
+			node = sync(cast source, false);
 		out.writeByte(SET_SOURCE);
 		out.writeInt32(node.id);
 		writeMatrix(m);
 		var c = colorTransform;
 		var values:Array<Float> = c == null ? [1.0, 1, 1, 1, 0, 0, 0, 0] : [
 			c.redMultiplier, c.greenMultiplier, c.blueMultiplier, c.alphaMultiplier,
-			c.redOffset, c.greenOffset, c.blueOffset, c.alphaOffset
+			    c.redOffset,     c.greenOffset,     c.blueOffset,     c.alphaOffset
 		];
 		for (v in values)
 			out.writeDouble(v);
@@ -289,7 +290,8 @@ class RRSync
 		var id = node.id;
 		// (a SimpleButton shows its current state as its one child, as OpenFL's renderers draw it)
 		var shown = children(object);
-		var kind:RRKind = if (shown != null) GROUP else if (Std.isOfType(object, Shape)) SHAPE else if (Std.isOfType(object,
+		var kind:RRKind = if (shown != null) GROUP else if (Std.isOfType(object,
+			Shape)) SHAPE else if (Std.isOfType(object,
 			Bitmap)) BITMAP else if (Std.isOfType(object, TextField)) TEXT else if (Std.isOfType(object, Tilemap)) TILEMAP else OTHER;
 		counts.count(switch (kind)
 		{
@@ -340,8 +342,8 @@ class RRSync
 		{
 			// the alpha multiplier goes over as the node's alpha (OpenFL keeps it in both)
 			var values = [
-				ct.redMultiplier, ct.greenMultiplier, ct.blueMultiplier, 1,
-				ct.redOffset, ct.greenOffset, ct.blueOffset, ct.alphaOffset
+				ct.redMultiplier, ct.greenMultiplier, ct.blueMultiplier,            1,
+				    ct.redOffset,     ct.greenOffset,     ct.blueOffset, ct.alphaOffset
 			];
 			if (node.color == null || !same(values, node.color))
 			{
@@ -769,6 +771,7 @@ private class NodeState
 
 	/** The cut its shape was placed by when sent (RRNine's key and the inner matrix), null for none. **/
 	public var cutKey:Array<Float>;
+
 	public var bitmap:Int = -1;
 	public var smoothing:Bool = false;
 	public var snapping:Int = 1;

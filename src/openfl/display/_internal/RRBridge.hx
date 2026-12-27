@@ -125,7 +125,8 @@ class RRBridge
 		{
 			lastSummary = summary;
 			Sys.println('rr: stage ${width}x${height}, window ${target.width}x${target.height} pitch ${target.pitch}'
-				+ (target.pixels == null ? " (no pixels)" : "") + ': $summary; ${bytes.length} bytes of commands');
+				+ (target.pixels == null ? " (no pixels)" : "")
+				+ ': $summary; ${bytes.length} bytes of commands');
 		}
 		#end
 		if (target.pixels == null) return;
