@@ -36,6 +36,10 @@ class Context3DGraphics
 {
 	private static var blankBitmapData = new BitmapData(1, 1, false, 0);
 	private static var maskRender:Bool;
+	// The color of a plain fill is drawn as the offset of a black bitmap, so the multipliers go into it here. Where the
+	// renderer draws into a cached picture it cancels the object's color (see OpenGLRenderer.applyColorTransform), which
+	// cannot take a multiplier out of an offset again: the fill takes the multipliers that are left after that
+	// (`fillColorTransform`), or the finished picture would be multiplied twice
 	private static var tempColorTransform = new ColorTransform(1, 1, 1, 1, 0, 0, 0, 0);
 	private static var tempVerticesVector:Vector<Float> = new Vector<Float>();
 	private static var tempIndicesVector:Vector<Int> = new Vector<Int>();
@@ -896,14 +900,14 @@ class Context3DGraphics
 							renderer.applyBitmapData(blankBitmapData, true, repeat);
 							#if lime
 							var color:ARGB = (fill : ARGB);
-							var worldColorTransform = graphics.__owner.__worldColorTransform;
+							var worldColorTransform = graphics.__owner.__worldColorTransform, fillColorTransform = renderer.__getColorTransform(worldColorTransform);
 							tempColorTransform.redMultiplier = worldColorTransform.redMultiplier;
 							tempColorTransform.greenMultiplier = worldColorTransform.greenMultiplier;
 							tempColorTransform.blueMultiplier = worldColorTransform.blueMultiplier;
 							tempColorTransform.alphaMultiplier = worldColorTransform.alphaMultiplier;
-							tempColorTransform.redOffset = color.r * worldColorTransform.redMultiplier + worldColorTransform.redOffset;
-							tempColorTransform.greenOffset = color.g * worldColorTransform.greenMultiplier + worldColorTransform.greenOffset;
-							tempColorTransform.blueOffset = color.b * worldColorTransform.blueMultiplier + worldColorTransform.blueOffset;
+							tempColorTransform.redOffset = color.r * fillColorTransform.redMultiplier + worldColorTransform.redOffset;
+							tempColorTransform.greenOffset = color.g * fillColorTransform.greenMultiplier + worldColorTransform.greenOffset;
+							tempColorTransform.blueOffset = color.b * fillColorTransform.blueMultiplier + worldColorTransform.blueOffset;
 							// the bitmap is opaque already, and the alpha of the fill is applied below
 							tempColorTransform.alphaOffset = worldColorTransform.alphaOffset;
 							renderer.applyAlpha((color.a / 0xFF) * graphics.__owner.__worldAlpha);
@@ -1063,14 +1067,14 @@ class Context3DGraphics
 									renderer.applyBitmapData(blankBitmapData, true, repeat);
 									#if lime
 									var color:ARGB = (fill : ARGB);
-									var worldColorTransform = graphics.__owner.__worldColorTransform;
+									var worldColorTransform = graphics.__owner.__worldColorTransform, fillColorTransform = renderer.__getColorTransform(worldColorTransform);
 									tempColorTransform.redMultiplier = worldColorTransform.redMultiplier;
 									tempColorTransform.greenMultiplier = worldColorTransform.greenMultiplier;
 									tempColorTransform.blueMultiplier = worldColorTransform.blueMultiplier;
 									tempColorTransform.alphaMultiplier = worldColorTransform.alphaMultiplier;
-									tempColorTransform.redOffset = color.r * worldColorTransform.redMultiplier + worldColorTransform.redOffset;
-									tempColorTransform.greenOffset = color.g * worldColorTransform.greenMultiplier + worldColorTransform.greenOffset;
-									tempColorTransform.blueOffset = color.b * worldColorTransform.blueMultiplier + worldColorTransform.blueOffset;
+									tempColorTransform.redOffset = color.r * fillColorTransform.redMultiplier + worldColorTransform.redOffset;
+									tempColorTransform.greenOffset = color.g * fillColorTransform.greenMultiplier + worldColorTransform.greenOffset;
+									tempColorTransform.blueOffset = color.b * fillColorTransform.blueMultiplier + worldColorTransform.blueOffset;
 									// the bitmap is opaque already, and the alpha of the fill is applied below
 									tempColorTransform.alphaOffset = worldColorTransform.alphaOffset;
 									renderer.applyAlpha((color.a / 0xFF) * graphics.__owner.__worldAlpha);
@@ -1187,14 +1191,14 @@ class Context3DGraphics
 								renderer.applyBitmapData(blankBitmapData, true, repeat);
 								#if lime
 								var color:ARGB = (fill : ARGB);
-								var worldColorTransform = graphics.__owner.__worldColorTransform;
+								var worldColorTransform = graphics.__owner.__worldColorTransform, fillColorTransform = renderer.__getColorTransform(worldColorTransform);
 								tempColorTransform.redMultiplier = worldColorTransform.redMultiplier;
 								tempColorTransform.greenMultiplier = worldColorTransform.greenMultiplier;
 								tempColorTransform.blueMultiplier = worldColorTransform.blueMultiplier;
 								tempColorTransform.alphaMultiplier = worldColorTransform.alphaMultiplier;
-								tempColorTransform.redOffset = color.r * worldColorTransform.redMultiplier + worldColorTransform.redOffset;
-								tempColorTransform.greenOffset = color.g * worldColorTransform.greenMultiplier + worldColorTransform.greenOffset;
-								tempColorTransform.blueOffset = color.b * worldColorTransform.blueMultiplier + worldColorTransform.blueOffset;
+								tempColorTransform.redOffset = color.r * fillColorTransform.redMultiplier + worldColorTransform.redOffset;
+								tempColorTransform.greenOffset = color.g * fillColorTransform.greenMultiplier + worldColorTransform.greenOffset;
+								tempColorTransform.blueOffset = color.b * fillColorTransform.blueMultiplier + worldColorTransform.blueOffset;
 								// the bitmap is opaque already, and the alpha of the fill is applied below
 								tempColorTransform.alphaOffset = worldColorTransform.alphaOffset;
 								renderer.applyAlpha((color.a / 0xFF) * graphics.__owner.__worldAlpha);
