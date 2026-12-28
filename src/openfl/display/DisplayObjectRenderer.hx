@@ -579,9 +579,7 @@ class DisplayObjectRenderer extends EventDispatcher
 			// software and hardware renderers stores cache differently and can not reuse each others cache.
 			// 	__texture (GPU) vs image (software), so when  renderer is switched (ex. BitmapData.draw)
 			// we need to perform a new render.
-			if (!needRender
-				&& displayObject.__cacheBitmapRenderer != null
-				&& displayObject.__cacheBitmapRenderer.__type != renderType)
+			if (!needRender && displayObject.__cacheBitmapRenderer != null && displayObject.__cacheBitmapRenderer.__type != renderType)
 			{
 				needRender = true;
 			}
@@ -595,7 +593,11 @@ class DisplayObjectRenderer extends EventDispatcher
 			if (displayObject.__cacheBitmapRendererType != null && displayObject.__cacheBitmapRendererType != renderer.__type)
 			{
 				needRender = true;
-				for (old in [displayObject.__cacheBitmapData, displayObject.__cacheBitmapData2, displayObject.__cacheBitmapData3])
+				for (old in [
+					displayObject.__cacheBitmapData,
+					displayObject.__cacheBitmapData2,
+					displayObject.__cacheBitmapData3
+				])
 				{
 					if (old != null) old.dispose();
 				}
@@ -646,7 +648,6 @@ class DisplayObjectRenderer extends EventDispatcher
 
 				filterWidth = rect.width > 0 ? Math.ceil((rect.width + 1) * pixelRatio) : 0;
 				filterHeight = rect.height > 0 ? Math.ceil((rect.height + 1) * pixelRatio) : 0;
-
 
 				// PixelRatio is adjusting for HDPI screns with fractional scaling. (1.5x, 1.25x etc)
 				offsetX = (rect.x > 0 ? Math.ceil(rect.x * pixelRatio) : Math.floor(rect.x * pixelRatio)) / pixelRatio;
@@ -710,6 +711,10 @@ class DisplayObjectRenderer extends EventDispatcher
 				else
 				{
 					ColorTransform.__pool.release(colorTransform);
+					if (updateTransform || needRender)
+					{
+						Rectangle.__pool.release(rect);
+					}
 
 					displayObject.__cacheBitmap = null;
 					displayObject.__cacheBitmapData = null;
@@ -824,6 +829,13 @@ class DisplayObjectRenderer extends EventDispatcher
 
 				displayObject.__cacheBitmapRenderer.__worldTransform.copyFrom(displayObject.__renderTransform);
 				displayObject.__cacheBitmapRenderer.__worldTransform.invert();
+				if (displayObject.__drawableType == TEXT_FIELD)
+				{
+					// the render transform of a text field includes the offset of its text bounds (set by SWF
+					// text), which the cache bounds include as content: the inverse must not cancel it
+					var textField:TextField = cast displayObject;
+					displayObject.__cacheBitmapRenderer.__worldTransform.translate(textField.__offsetX, textField.__offsetY);
+				}
 				displayObject.__cacheBitmapRenderer.__worldTransform.concat(displayObject.__cacheBitmapMatrix);
 				displayObject.__cacheBitmapRenderer.__worldTransform.tx -= offsetX;
 				displayObject.__cacheBitmapRenderer.__worldTransform.ty -= offsetY;

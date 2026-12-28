@@ -38,7 +38,7 @@ import openfl.geom.Rectangle;
 	  picture inside the object) takes that cell's scale.
 	- The scale is the object's own: an object with a grid inside a scaled parent is cut by its
 	  own scale, and the parent scales the result plainly.
-	- Not cut (scaled plainly): an object turned (0.02 degrees or more), skewed or mirrored; a
+	- Not cut (scaled plainly): a child Shape that `BitmapData.draw` draws alone; an object turned (0.02 degrees or more), skewed or mirrored; a
 	  mask or an object inside one; a Bitmap; an object whose grid does not lie inside its box
 	  (the player refuses such a grid, ArgumentError #2004); and here also a Graphics with
 	  triangles, quads, tiles, shader fills or overrides.
@@ -65,6 +65,12 @@ class Scale9GridCut
 	public static var placedX:Float = 0;
 
 	public static var placedY:Float = 0;
+
+	/**
+		The object a running `BitmapData.draw` draws, null without one: it is drawn in its own
+		space, without its parent, so that its parent's grid does not cut it.
+	**/
+	public static var drawnAlone:DisplayObject = null;
 
 	private var active:Bool;
 	private var cut:Bool;
@@ -135,7 +141,10 @@ class Scale9GridCut
 		{
 			cutBy = owner;
 		}
-		else if (Std.isOfType(owner, Shape) && owner.parent != null && owner.parent.__scale9Grid != null)
+		else if (owner != drawnAlone
+			&& #if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (owner, Shape)
+			&& owner.parent != null
+			&& owner.parent.__scale9Grid != null)
 		{
 			cutBy = owner.parent;
 			inner = owner.__transform;
@@ -317,7 +326,10 @@ class Scale9GridCut
 	/** The boxes of `fillBoxes`, kept while the commands and the inner matrix stay the same. **/
 	private function keptFillBoxes(commands:DrawCommandBuffer, inner:Matrix):Array<Box>
 	{
-		if (fillBoxesKept == null || commands.types != fillTypes || commands.types.length != fillLength || !sameMatrix(inner, fillInner))
+		if (fillBoxesKept == null
+			|| commands.types != fillTypes
+			|| commands.types.length != fillLength
+			|| !sameMatrix(inner, fillInner))
 		{
 			fillBoxesKept = fillBoxes(commands, inner);
 			fillTypes = commands.types;
@@ -358,7 +370,7 @@ class Scale9GridCut
 	private function axesOf(object:DisplayObject):Axes
 	{
 		var grid = object.__scale9Grid;
-		if (grid == null || object.__isMask || Std.isOfType(object, Bitmap)) return null;
+		if (grid == null || object.__isMask || #if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (object, Bitmap)) return null;
 		var m = object.__transform;
 		var turned = Math.abs(m.b) > TINY || Math.abs(m.c) > TINY || Math.abs(object.__rotation) >= 0.02;
 		if (turned || m.a <= 0 || m.d <= 0) return null;
@@ -480,7 +492,8 @@ class Scale9GridCut
 		}
 		function roundRect(x:Float, y:Float, w:Float, h:Float, ew:Float, eh:Float):Void
 		{
-			var rx = Math.min(Math.abs(ew) / 2, Math.abs(w) / 2), ry = Math.min(Math.abs(eh) / 2, Math.abs(h) / 2);
+			var rx = Math.min(Math.abs(ew) / 2, Math.abs(w) / 2),
+				ry = Math.min(Math.abs(eh) / 2, Math.abs(h) / 2);
 			if (rx <= 0 || ry <= 0)
 			{
 				rect(x, y, w, h);
@@ -510,9 +523,12 @@ class Scale9GridCut
 			if (inner != null) placedMatrix.concat(inner);
 			if (covered != null && covered.right - covered.left > TINY && covered.bottom - covered.top > TINY)
 			{
-				var left = axes.parentX * axes.x.map(covered.left), right = axes.parentX * axes.x.map(covered.right);
-				var top = axes.parentY * axes.y.map(covered.top), bottom = axes.parentY * axes.y.map(covered.bottom);
-				var scaleX = (right - left) / (covered.right - covered.left), scaleY = (bottom - top) / (covered.bottom - covered.top);
+				var left = axes.parentX * axes.x.map(covered.left),
+					right = axes.parentX * axes.x.map(covered.right);
+				var top = axes.parentY * axes.y.map(covered.top),
+					bottom = axes.parentY * axes.y.map(covered.bottom);
+				var scaleX = (right - left) / (covered.right - covered.left),
+					scaleY = (bottom - top) / (covered.bottom - covered.top);
 				placedMatrix.concat(new Matrix(scaleX, 0, 0, scaleY, left - covered.left * scaleX, top - covered.top * scaleY));
 			}
 			else
@@ -553,7 +569,8 @@ class Scale9GridCut
 				case BEGIN_GRADIENT_FILL:
 					covered = fillIndex < fills.length ? fills[fillIndex++] : null;
 					var c = data.readBeginGradientFill();
-					out.beginGradientFill(c.type, c.colors, c.alphas, c.ratios, gradient(c.type, c.matrix), c.spreadMethod, c.interpolationMethod, c.focalPointRatio);
+					out.beginGradientFill(c.type, c.colors, c.alphas, c.ratios, gradient(c.type, c.matrix), c.spreadMethod, c.interpolationMethod,
+						c.focalPointRatio);
 				case CUBIC_CURVE_TO:
 					var c = data.readCubicCurveTo();
 					cubicTo(c.controlX1, c.controlY1, c.controlX2, c.controlY2, c.anchorX, c.anchorY);
@@ -561,8 +578,10 @@ class Scale9GridCut
 					penY = c.anchorY;
 				case CURVE_TO:
 					var c = data.readCurveTo();
-					var px1 = mx(c.controlX, c.controlY), py1 = my(c.controlX, c.controlY);
-					var px = mx(c.anchorX, c.anchorY), py = my(c.anchorX, c.anchorY);
+					var px1 = mx(c.controlX, c.controlY),
+						py1 = my(c.controlX, c.controlY);
+					var px = mx(c.anchorX, c.anchorY),
+						py = my(c.anchorX, c.anchorY);
 					box.add(px1, py1);
 					box.add(px, py);
 					out.curveTo(px1, py1, px, py);
@@ -599,7 +618,8 @@ class Scale9GridCut
 				case LINE_GRADIENT_STYLE:
 					covered = null;
 					var c = data.readLineGradientStyle();
-					out.lineGradientStyle(c.type, c.colors, c.alphas, c.ratios, gradient(c.type, c.matrix), c.spreadMethod, c.interpolationMethod, c.focalPointRatio);
+					out.lineGradientStyle(c.type, c.colors, c.alphas, c.ratios, gradient(c.type, c.matrix), c.spreadMethod, c.interpolationMethod,
+						c.focalPointRatio);
 				case LINE_STYLE:
 					var c = data.readLineStyle();
 					// lines keep their own width against the object's scale; the parents' scale widens them
@@ -649,7 +669,8 @@ class Scale9GridCut
 		}
 		data.destroy();
 		placed = out;
-		placedBounds = box.empty ? new Rectangle() : new Rectangle(box.left - pad, box.top - pad, box.right - box.left + 2 * pad, box.bottom - box.top + 2 * pad);
+		placedBounds = box.empty ? new Rectangle() : new Rectangle(box.left - pad, box.top - pad, box.right - box.left + 2 * pad,
+			box.bottom - box.top + 2 * pad);
 	}
 }
 
@@ -808,7 +829,7 @@ private class Measure
 			for (child in object.__children)
 			{
 				measure.children.push(child);
-				if (Std.isOfType(child, Shape))
+				if (#if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (child, Shape))
 				{
 					var cg = child.__graphics;
 					var t = child.__transform;

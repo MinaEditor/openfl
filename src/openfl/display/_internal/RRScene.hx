@@ -46,7 +46,7 @@ class RRScene
 }
 
 /** What a node draws. **/
-enum abstract RRKind(Int) to Int
+#if (haxe_ver >= 4.0) enum #else @:enum #end abstract RRKind(Int) to Int
 {
 	/** A container: draws its own graphics (if any) under its children. **/
 	var GROUP = 0;
@@ -183,7 +183,7 @@ class RRPath
 	}
 }
 
-enum abstract RRVerb(Int) to Int
+#if (haxe_ver >= 4.0) enum #else @:enum #end abstract RRVerb(Int) to Int
 {
 	var MOVE = 0;
 	var LINE = 1;

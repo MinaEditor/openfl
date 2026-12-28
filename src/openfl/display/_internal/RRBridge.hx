@@ -125,7 +125,8 @@ class RRBridge
 		{
 			lastSummary = summary;
 			Sys.println('rr: stage ${width}x${height}, window ${target.width}x${target.height} pitch ${target.pitch}'
-				+ (target.pixels == null ? " (no pixels)" : "") + ': $summary; ${bytes.length} bytes of commands');
+				+ (target.pixels == null ? " (no pixels)" : "")
+				+ ': $summary; ${bytes.length} bytes of commands');
 		}
 		#end
 		if (target.pixels == null) return;
@@ -143,7 +144,7 @@ class RRBridge
 	{
 		var image:Image = target.image;
 		if (!target.readable || image == null || image.buffer == null || image.buffer.data == null) return false;
-		var object:DisplayObject = Std.isOfType(source, DisplayObject) ? cast source : null;
+		var object:DisplayObject = #if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (source, DisplayObject) ? cast source : null;
 		var wasVisible = object == null || object.visible;
 		if (object != null) object.visible = true;
 		source.__update(false, true);

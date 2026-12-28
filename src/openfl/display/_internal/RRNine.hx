@@ -67,7 +67,7 @@ class RRNine
 	public static function of(object:DisplayObject, plain:DisplayObject->RRShape):RRNine
 	{
 		var grid = object.__scale9Grid;
-		if (grid == null || object.__isMask || Std.isOfType(object, Bitmap)) return null;
+		if (grid == null || object.__isMask || #if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (object, Bitmap)) return null;
 		var m = object.__transform;
 		var turned = Math.abs(m.b) > TINY || Math.abs(m.c) > TINY || Math.abs(object.__rotation) >= 0.02;
 		if (turned || m.a <= 0 || m.d <= 0) return null;
@@ -88,7 +88,7 @@ class RRNine
 		}
 		if (object.__children != null) for (child in object.__children)
 		{
-			if (Std.isOfType(child, Shape))
+			if (#if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (child, Shape))
 			{
 				if (child.__graphics == null) continue;
 				var shape = plain(child);
@@ -104,9 +104,21 @@ class RRNine
 		if (box == null) return null;
 		// (the player refuses a grid that does not lie inside the object's bounds)
 		var half = reach / 2;
-		if (grid.x < box[0] - half - TINY || grid.y < box[1] - half - TINY || grid.right > box[2] + half + TINY || grid.bottom > box[3] + half + TINY)
-			return null;
-		var key = [m.a, m.d, grid.x, grid.y, grid.width, grid.height, box[0], box[1], box[2], box[3]];
+		if (grid.x < box[0] - half - TINY || grid.y < box[1] - half - TINY || grid.right > box[2] + half + TINY || grid.bottom > box[3]
+			+ half
+			+ TINY) return null;
+		var key = [
+			m.a,
+			m.d,
+			grid.x,
+			grid.y,
+			grid.width,
+			grid.height,
+			box[0],
+			box[1],
+			box[2],
+			box[3]
+		];
 		return new RRNine(new Axis(box[0], box[2], grid.x, grid.right, m.a), new Axis(box[1], box[3], grid.y, grid.bottom, m.d), m.a, m.d, key);
 	}
 
@@ -180,9 +192,12 @@ class RRNine
 		if (p == null || p.matrix == null) return p;
 		var covered = around(null, single(path), inner);
 		if (covered == null || covered[2] - covered[0] < TINY || covered[3] - covered[1] < TINY) return p;
-		var left = x.map(covered[0]) / scaleX, right = x.map(covered[2]) / scaleX;
-		var top = y.map(covered[1]) / scaleY, bottom = y.map(covered[3]) / scaleY;
-		var sx = (right - left) / (covered[2] - covered[0]), sy = (bottom - top) / (covered[3] - covered[1]);
+		var left = x.map(covered[0]) / scaleX,
+			right = x.map(covered[2]) / scaleX;
+		var top = y.map(covered[1]) / scaleY,
+			bottom = y.map(covered[3]) / scaleY;
+		var sx = (right - left) / (covered[2] - covered[0]),
+			sy = (bottom - top) / (covered[3] - covered[1]);
 		var tx = left - covered[0] * sx, ty = top - covered[1] * sy;
 		if (Math.abs(sx - 1) < TINY && Math.abs(sy - 1) < TINY && Math.abs(tx) < TINY && Math.abs(ty) < TINY) return p;
 		var g = new Matrix(p.matrix[0], p.matrix[1], p.matrix[2], p.matrix[3], p.matrix[4], p.matrix[5]);

@@ -193,10 +193,12 @@ class Tile
 	@:noCompletion private var __blendMode:BlendMode;
 	@:noCompletion private var __colorTransform:ColorTransform;
 	@:noCompletion private var __dirty:Bool;
+
 	#if (openfl_rr && (hl || cpp))
 	/** Set with every change of the tile or a tile inside it, cleared only by the Rust renderer's walk (RRTiles). **/
 	@:noCompletion private var __rrDirty:Bool = true;
 	#end
+
 	@:noCompletion private var __id:Int;
 	@:noCompletion private var __length:Int;
 	@:noCompletion private var __matrix:Matrix;
